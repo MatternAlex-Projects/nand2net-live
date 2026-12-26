@@ -18,6 +18,7 @@ The start page runs that exact netlist in your browser: every gate is evaluated 
 |---|---|
 | `index.html` | Chip live: the whole computer, gate by gate, pick a program and a digit |
 | `trainieren.html` | Train your own AI chip: draw your own symbols, train in seconds, get a NAND circuit, share it by link or export Verilog |
+| `logik.html` | Truth table or formula to the smallest NAND circuit, step by step, every row checked, Verilog export |
 | `labor.html` | The lab: gates, adder, ALU, flip-flop, CPU stepper, draw a digit |
 | `einfach.html` | The gate network explained in five steps |
 | `roentgen.html` | Every NAND gate of the AI on one screen |

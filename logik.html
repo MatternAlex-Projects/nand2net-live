@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Logik-Aufgabe zu Chip · Nand2Net</title>
+<style>
+/* Terminal-Look (grüner Phosphor-Monitor). Bleibt in hellem und dunklem Systemmodus dunkel. Nur lokale Schriften. */
+:root{--bg:#020a04;--panel:#03130a;--panel-2:#061c0f;--line:#0f3d1c;--line-2:#1b6331;
+--g:#4dff7c;--g-2:#33d963;--g-3:#26a84b;--g-dim:#14532a;--amber:#ffb000;--amber-bg:#2a1d02;
+--glow:0 0 5px rgba(77,255,124,.55),0 0 1px rgba(77,255,124,.9);--glow-soft:0 0 4px rgba(77,255,124,.35);
+--r:4px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:15px;--fs-md:17px;--fs-lg:22px;--ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#04170b 0%,var(--bg) 70%) fixed;color:var(--g-2);font:var(--fs)/1.55 var(--mono);
+  text-shadow:var(--glow-soft);-webkit-font-smoothing:antialiased;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.28) 3px,rgba(0,0,0,0) 4px)}
+::selection{background:var(--g);color:var(--bg);text-shadow:none}
+a{color:var(--g)}
+h1,h2,h3{font-weight:700;margin:0;color:var(--g);text-shadow:var(--glow)}
+h1{font-size:var(--fs-lg);letter-spacing:.02em}
+h2{font-size:var(--fs-md);letter-spacing:.04em;text-transform:uppercase}
+h2::before{content:"> ";color:var(--g-3)}
+p{margin:var(--s2) 0;max-width:72ch}
+.dim{color:var(--g-3)}
+.amber{color:var(--amber);text-shadow:0 0 5px rgba(255,176,0,.45)}
+header{max-width:1180px;margin:0 auto;padding:var(--s5) var(--s4) var(--s3);display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s2) var(--s4)}
+.logo{font-weight:700;color:var(--g-2)}.logo b{color:var(--g);text-shadow:var(--glow)}
+header .sub{flex-basis:100%;color:var(--g-3);font-size:var(--fs-sm)}
+header .sub::before{content:"$ ";color:var(--g-dim)}
+a.back{font-size:var(--fs-sm);text-decoration:none;border-bottom:1px dashed var(--g-3)}
+main{max-width:1180px;margin:0 auto;padding:0 var(--s4) var(--s6);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+@media (min-width:980px){.two{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:var(--s4);align-items:start}}
+.two>*{min-width:0}
+.box{background:var(--panel);border:1px solid var(--line-2);border-radius:var(--r);padding:var(--s4);min-width:0;position:relative}
+.box::after{content:"";position:absolute;inset:3px;border:1px solid var(--line);border-radius:2px;pointer-events:none}
+.box>h2{margin-bottom:var(--s3)}
+@media (max-width:600px){.box{padding:var(--s3)}main{padding:0 var(--s2) var(--s5)}header{padding:var(--s4) var(--s3) var(--s2)}}
+button,select{font:inherit;font-size:var(--fs-sm);color:var(--g);background:var(--panel-2);border:1px solid var(--line-2);border-radius:var(--r);
+  min-height:44px;padding:0 var(--s3);cursor:pointer;text-shadow:var(--glow-soft)}
+button:hover,select:hover{border-color:var(--g-2)}
+button:focus-visible,select:focus-visible,textarea:focus-visible,.tt td button:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+button.on,button[aria-pressed="true"],button[aria-selected="true"]{background:var(--g);color:var(--bg);border-color:var(--g);text-shadow:none}
+button.primary{border-color:var(--g)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+.tabs{display:flex;gap:var(--s2);margin-bottom:var(--s3);flex-wrap:wrap}
+.tabs button{flex:1 1 auto}
+label.sel{display:inline-flex;align-items:center;gap:var(--s2);font-size:var(--fs-sm);color:var(--g-3)}
+/* formula input with block cursor */
+.term{position:relative;display:flex;gap:var(--s2);align-items:flex-start;background:#010603;border:1px solid var(--line-2);border-radius:var(--r);padding:var(--s2) var(--s3)}
+.term .ps{color:var(--g-3);padding-top:2px;user-select:none}
+.edit{position:relative;flex:1;min-width:0}
+.edit textarea,.edit .mirror{font:16px/1.5 var(--mono);padding:2px 0;margin:0;border:0;width:100%;white-space:pre-wrap;word-break:break-all;letter-spacing:0}
+.edit textarea{display:block;background:transparent;color:var(--g);caret-color:transparent;resize:none;outline:none;text-shadow:var(--glow-soft);min-height:4.6em;overflow:hidden}
+.edit .mirror{position:absolute;inset:0;color:transparent;pointer-events:none;overflow:hidden;text-shadow:none}
+.cur{background:var(--g);color:var(--bg);box-shadow:0 0 6px rgba(77,255,124,.7);animation:blink 1.06s steps(1) infinite}
+.edit:not(.focus) .cur{background:transparent;box-shadow:inset 0 -2px 0 var(--g-3);animation:none}
+@keyframes blink{50%{background:transparent;box-shadow:none}}
+.err{white-space:pre;overflow-x:auto;color:var(--amber);text-shadow:0 0 5px rgba(255,176,0,.45);font-size:var(--fs-sm);margin:var(--s2) 0 0}
+.help{font-size:var(--fs-sm);color:var(--g-3);margin-top:var(--s2)}
+.help code{color:var(--g-2)}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--s2)}
+.presets button{text-align:left;padding:var(--s2) var(--s3);display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.presets button small{color:var(--g-3);font-size:var(--fs-xs)}
+.presets button.on small{color:var(--bg)}
+/* truth table */
+.ttwrap{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:#010603}
+table.tt{border-collapse:collapse;font-size:var(--fs-sm);margin:0 auto}
+.tt th{position:sticky;top:0;background:var(--panel-2);color:var(--g);z-index:1;font-weight:700;padding:4px 2px;border-bottom:1px solid var(--line-2)}
+.tt td{text-align:center;padding:0;height:46px;border-bottom:1px solid #072212}
+.tt td.in{width:26px;min-width:24px;color:var(--g-3);cursor:pointer}
+.tt td.rn{width:30px;color:var(--g-3);font-size:var(--fs-xs);padding-right:4px;cursor:pointer}
+.tt td.sep,.tt th.sep{width:10px;border-right:1px solid var(--line-2)}
+.tt td.out{width:46px;min-width:44px}
+.tt td button{width:44px;height:44px;min-height:44px;padding:0;border-color:transparent;background:transparent;font-size:var(--fs);color:var(--g-3)}
+.tt td button.v1{color:var(--g);text-shadow:var(--glow);font-weight:700}
+.tt td button.vx{color:var(--amber);text-shadow:0 0 4px rgba(255,176,0,.4)}
+.tt td button sub{font-size:10px;color:var(--g-3);text-shadow:none;margin-left:1px}
+.tt td button:hover{border-color:var(--line-2)}
+.tt tr.cur td{background:#0b3a1a}
+.tt tr.cur td.in{color:var(--g)}
+.tt tr.cur td.rn{color:var(--g-2)}
+.tt tr.cur td.rn::before{content:"\25B6 ";font-size:9px}
+@media (max-width:480px){.tt .rn{display:none}.tt td.in,.tt th{min-width:22px;width:22px;padding-left:0;padding-right:0}.tt td.sep,.tt th.sep{width:6px;min-width:6px}}
+.stale{opacity:.45;transition:opacity 160ms}
+button:disabled{opacity:.45;cursor:default}
+.note{font-size:var(--fs-xs);color:var(--g-3);margin-top:var(--s2)}
+/* result */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--s2)}
+.kpi{border:1px dashed var(--line-2);border-radius:var(--r);padding:var(--s2) var(--s3)}
+.kpi .k{font-size:var(--fs-xs);color:var(--g-3);text-transform:uppercase;letter-spacing:.06em}
+.kpi .v{font-size:30px;line-height:1.15;color:var(--g);text-shadow:var(--glow);font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .h{font-size:var(--fs-xs);color:var(--g-3)}
+.badges{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s3) 0 var(--s2)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid currentColor;border-radius:2px;font-size:var(--fs-sm);font-weight:700}
+.badge.ok{color:var(--g);text-shadow:var(--glow)}
+.badge.warn{color:var(--amber);text-shadow:0 0 5px rgba(255,176,0,.45)}
+.badge.busy{color:var(--g-3)}
+.busy-dots::after{content:"...";animation:dots 1.2s steps(4) infinite;display:inline-block;width:3ch;overflow:hidden;vertical-align:bottom}
+@keyframes dots{0%{width:0}100%{width:3ch}}
+/* circuit */
+.switches{display:flex;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s3)}
+.switches button{min-width:64px;font-weight:700}
+.switches .outv{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--s3);border:1px dashed var(--line-2);border-radius:var(--r);font-weight:700}
+.svgwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:#010402;max-height:78vh}
+svg.circ{display:block}
+svg.circ text{font-family:var(--mono);fill:var(--g-3);font-size:11px}
+svg.circ .wire{fill:none;stroke:var(--g-dim);stroke-width:1.6;transition:stroke 180ms var(--ease)}
+svg.circ .wire.hi{stroke:var(--g);stroke-width:2.2;filter:drop-shadow(0 0 3px rgba(77,255,124,.85))}
+svg.circ .gate path{fill:#031208;stroke:var(--g-3);stroke-width:1.5}
+svg.circ .gate circle{fill:#031208;stroke:var(--g-3);stroke-width:1.5}
+svg.circ .gate.hi path,svg.circ .gate.hi circle{stroke:var(--g);filter:drop-shadow(0 0 3px rgba(77,255,124,.7))}
+svg.circ .gate text{font-size:10px}
+svg.circ .sw{cursor:pointer}
+svg.circ .sw rect{fill:#031208;stroke:var(--g-3);stroke-width:1.5}
+svg.circ .sw.hi rect{fill:var(--g);stroke:var(--g)}
+svg.circ .sw text{fill:var(--g);font-size:13px;font-weight:700}
+svg.circ .sw.hi text{fill:var(--bg)}
+svg.circ .lamp circle{fill:#031208;stroke:var(--g-3);stroke-width:1.5}
+svg.circ .lamp.hi circle{fill:var(--g);stroke:var(--g);filter:drop-shadow(0 0 6px rgba(77,255,124,.9))}
+svg.circ .lamp text{fill:var(--g);font-size:13px;font-weight:700}
+svg.circ .pin{fill:var(--g-3)}
+/* steps */
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps>li{counter-increment:s;padding:var(--s2) 0 var(--s2) 3.2ch;position:relative;border-bottom:1px dashed var(--line)}
+ol.steps>li::before{content:"[" counter(s) "]";position:absolute;left:0;color:var(--g-3)}
+ol.steps b{color:var(--g)}
+.f{color:var(--g);text-shadow:var(--glow);word-break:break-word}
+pre.out{background:#010603;border:1px solid var(--line);border-radius:var(--r);padding:var(--s3);overflow:auto;max-height:340px;margin:var(--s2) 0;font:var(--fs-sm)/1.5 var(--mono);color:var(--g-2)}
+.glist{font-size:var(--fs-sm);margin:var(--s2) 0;max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);padding:var(--s2) var(--s3);background:#010603}
+.glist div{white-space:pre-wrap;padding:2px 0}
+.glist .gn{color:var(--g)}
+details summary{cursor:pointer;color:var(--g);min-height:44px;display:flex;align-items:center}
+footer{max-width:1180px;margin:0 auto;padding:0 var(--s4) var(--s6);font-size:var(--fs-xs);color:var(--g-3)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  body{text-shadow:none}body::before{display:none}
+  h1,h2,h3,.f,.kpi .v,.logo b,.badge,.amber,.err,.tt td button.v1,.edit textarea{text-shadow:none!important}
+  svg.circ .wire.hi,svg.circ .gate.hi path,svg.circ .gate.hi circle,svg.circ .lamp.hi circle{filter:none!important}
+  .cur{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">Nand<b>2</b>Net</span>
+  <h1>Logik-Aufgabe zu Chip</h1>
+  <a class="back" href="labor.html">zurück zur Übersicht</a>
+  <span class="sub">Formel oder Wahrheitstabelle eingeben, kleinste NAND-Schaltung bekommen, Schritt für Schritt nachrechnen.</span>
+</header>
+<main>
+  <section class="box" id="eingabe" aria-labelledby="h-eingabe">
+    <h2 id="h-eingabe">Eingabe</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-formel" aria-selected="true" data-mode="formel">Formel</button>
+      <button role="tab" id="tab-tabelle" aria-selected="false" data-mode="tabelle">Wahrheitstabelle</button>
+      <button role="tab" id="tab-beispiele" aria-selected="false" data-mode="beispiele">Beispiele</button>
+    </div>
+    <div id="pane-formel">
+      <div class="term">
+        <span class="ps" aria-hidden="true">&gt;</span>
+        <div class="edit" id="edit">
+          <div class="mirror" id="mirror" aria-hidden="true"></div>
+          <textarea id="formel" spellcheck="false" autocapitalize="characters" autocomplete="off" aria-label="Formel, eine Zeile pro Ausgang" rows="3">Y = A UND B ODER NICHT C</textarea>
+        </div>
+      </div>
+      <div class="err" id="ferr" role="alert" hidden></div>
+      <p class="note" id="fnote" hidden>Gerade gilt die Tabelle. Diese Formel wird wieder benutzt, sobald du sie änderst.</p>
+      <div class="help">
+        Variablen: einzelne Buchstaben <code>A</code> bis <code>Z</code>, höchstens 6. Eine Zeile pro Ausgang, zum Beispiel <code>S = A XOR B</code>.<br>
+        UND: <code>UND AND &amp; · *</code> oder einfach nebeneinander (<code>AB</code>) · ODER: <code>ODER OR | +</code> · NICHT: <code>NICHT NOT ! ¬</code> oder <code>A'</code> · XOR: <code>XOR ^ ⊕</code> · außerdem <code>NAND NOR XNOR</code><br>
+        Reihenfolge: NICHT vor UND vor XOR vor ODER. Klammern gehen immer.
+      </div>
+    </div>
+    <div id="pane-tabelle" hidden>
+      <div class="row">
+        <label class="sel">Eingänge <select id="nin"></select></label>
+        <label class="sel">Ausgänge <select id="nout"></select></label>
+        <button id="tozero">Alles auf 0</button>
+        <button id="toformula">Als Formel übernehmen</button>
+      </div>
+      <p class="help">Tippe in der Tabelle auf eine Ausgabe-Zelle: 0, 1 und x wechseln sich ab. x heißt "egal", die Seite darf dort wählen, was weniger Gatter kostet.</p>
+    </div>
+    <div id="pane-beispiele" hidden>
+      <div class="presets" id="presets"></div>
+    </div>
+  </section>
+
+  <div class="two">
+    <section class="box" aria-labelledby="h-tabelle">
+      <h2 id="h-tabelle">Wahrheitstabelle</h2>
+      <div class="ttwrap" id="ttwrap"><table class="tt" id="tt"></table></div>
+      <p class="note" id="ttnote"></p>
+    </section>
+    <section class="box" id="sec-erg" aria-labelledby="h-ergebnis" aria-live="polite">
+      <h2 id="h-ergebnis">Ergebnis</h2>
+      <div class="badges" id="badges"></div>
+      <div class="kpis" id="kpis"></div>
+      <p class="dim" id="summary"></p>
+    </section>
+  </div>
+
+  <section class="box" id="sec-sch" aria-labelledby="h-schaltung">
+    <h2 id="h-schaltung">Schaltplan</h2>
+    <p class="dim">Schalte die Eingänge um. Leitungen mit einer 1 leuchten hell, die passende Zeile der Tabelle ist markiert. Jedes Kästchen ist ein NAND-Gatter mit zwei Eingängen.</p>
+    <div class="switches" id="switches"></div>
+    <div class="svgwrap" id="svgwrap"></div>
+  </section>
+
+  <div class="two">
+    <section class="box" id="sec-steps" aria-labelledby="h-schritte">
+      <h2 id="h-schritte">Schritt für Schritt</h2>
+      <div id="steps"></div>
+    </section>
+    <section class="box" id="sec-exp" aria-labelledby="h-export">
+      <h2 id="h-export">Export</h2>
+      <p class="dim">Verilog auf Gatter-Ebene: jede Zeile <code>~(x &amp; y)</code> ist genau ein NAND.</p>
+      <div class="row"><button id="copyv">Verilog kopieren</button><button id="downv">Als .v herunterladen</button><span class="dim" id="copymsg" role="status"></span></div>
+      <pre class="out" id="verilog"></pre>
+      <h3 style="font-size:var(--fs);margin-top:var(--s3)">Minimierte Formeln</h3>
+      <div class="row" style="margin-top:var(--s2)"><button id="copyf">Formeln kopieren</button></div>
+      <pre class="out" id="formulas"></pre>
+    </section>
+  </div>
+
+  <section class="box" aria-labelledby="h-was">
+    <h2 id="h-was">Was passiert hier?</h2>
+    <p>Jeder Computer lässt sich aus einem einzigen Baustein bauen: dem NAND-Gatter. Es gibt nur dann 0 aus, wenn beide Eingänge 1 sind. Aus ihm entstehen NICHT, UND, ODER und damit jede Logik, von der Hausaufgabe bis zum ganzen Prozessor. Diese Seite sucht für deine Funktion den Weg mit möglichst wenigen NAND-Gattern und prüft ihn an jeder Zeile der Tabelle.</p>
+  </section>
+</main>
+<footer>Alles rechnet hier im Browser, nichts wird gesendet. Teil von Nand2Net.</footer>
+
+<script src="logiksynth.js"></script>
+<script>
+"use strict";
+(function () {
+  var LS = window.LogikSynth, $ = function (id) { return document.getElementById(id); };
+  var LETTERS = "ABCDEF";
+  var PRESETS = [
+    { name: "Halbaddierer", hint: "S = Summe, Cout = Übertrag", formula: "S = A XOR B\nCout = A UND B" },
+    { name: "Volladdierer", hint: "C ist der Übertrag von rechts", formula: "S = A XOR B XOR C\nCout = A·B + C·(A XOR B)" },
+    { name: "Mehrheit aus 3", hint: "1, wenn mindestens zwei Eingänge 1 sind", formula: "Y = A·B + A·C + B·C" },
+    { name: "2-Bit-Vergleicher", hint: "Zahl AB mit Zahl CD vergleichen", formula: "gt = A·¬C + ¬(A XOR C)·B·¬D\neq = ¬(A XOR C)·¬(B XOR D)\nlt = ¬A·C + ¬(A XOR C)·¬B·D" },
+    { name: "7-Segment-Anzeige", hint: "Ziffer 0 bis 9 (ABCD) auf Segmente a bis g", table: sevenSeg },
+    { name: "Multiplexer 2:1", hint: "S wählt: S = 0 gibt A, S = 1 gibt B", formula: "Y = ¬S·A + S·B" },
+    { name: "XOR", hint: "1, wenn genau ein Eingang 1 ist", formula: "Y = A XOR B" }
+  ];
+  function sevenSeg() {
+    var seg = { a: "1011011111", b: "1111100111", c: "1101111111", d: "1011011011", e: "1010001010", f: "1000111011", g: "0011111011" };
+    return { inputs: ["A", "B", "C", "D"], outputs: Object.keys(seg).map(function (k) {
+      var v = seg[k].split("").map(Number); for (var i = 10; i < 16; i++) v.push(2); return { name: k, vals: v };
+    }) };
+  }
+
+  var state = { mode: "formel", spec: null, specSource: "formel", res: null, row: 0, preset: -1, job: 0 };
+
+  /* ---------- formula editor with block cursor */
+  var ta = $("formel"), mirror = $("mirror"), edit = $("edit");
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function drawCursor() {
+    var v = ta.value, p = ta.selectionEnd == null ? v.length : ta.selectionEnd;
+    var under = v[p] && v[p] !== "\n";
+    mirror.innerHTML = esc(v.slice(0, p)) + '<span class="cur">' + (under ? esc(v[p]) : " ") + "</span>" + esc(v.slice(under ? p + 1 : p));
+    ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight, 70) + "px";
+  }
+  ["input", "keyup", "click", "select", "focus", "blur"].forEach(function (e) { ta.addEventListener(e, drawCursor); });
+  document.addEventListener("selectionchange", function () { if (document.activeElement === ta) drawCursor(); });
+  ta.addEventListener("focus", function () { edit.classList.add("focus"); });
+  ta.addEventListener("blur", function () { edit.classList.remove("focus"); });
+  var ftimer = 0;
+  ta.addEventListener("input", function () { state.preset = -1; markPreset(); markStale(true, "rechnet"); clearTimeout(ftimer); ftimer = setTimeout(fromFormula, 450); });
+  ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); fromFormula(); } });
+
+  function fromFormula() {
+    var text = ta.value, err = $("ferr");
+    try {
+      var p = LS.parse(text);
+      err.hidden = true;
+      setSpec(LS.specFromParsed(p), "formel");
+    } catch (e) {
+      if (!(e instanceof LS.LogikError)) throw e;
+      // show the line with an ASCII pointer under the position
+      var pos = Math.max(0, Math.min(e.pos || 0, text.length)), ls = text.lastIndexOf("\n", pos - 1) + 1, le = text.indexOf("\n", pos);
+      if (le < 0) le = text.length;
+      err.textContent = "FEHLER: " + e.message + "\n  " + text.slice(ls, le) + "\n  " + " ".repeat(pos - ls) + "^";
+      err.hidden = false;
+      markStale(true, "Zeigt noch die letzte gültige Eingabe.");
+    }
+  }
+
+  /* ---------- mode tabs */
+  function setMode(m) {
+    state.mode = m;
+    ["formel", "tabelle", "beispiele"].forEach(function (k) {
+      $("pane-" + k).hidden = k !== m;
+      $("tab-" + k).setAttribute("aria-selected", String(k === m));
+    });
+    if (m === "formel") drawCursor();
+    if (m === "tabelle") syncSelects();
+  }
+  document.querySelectorAll(".tabs button").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
+
+  /* ---------- presets */
+  var pbox = $("presets");
+  PRESETS.forEach(function (p, i) {
+    var b = document.createElement("button");
+    b.innerHTML = "<span>" + esc(p.name) + "</span><small>" + esc(p.hint) + "</small>";
+    b.addEventListener("click", function () { loadPreset(i); });
+    pbox.appendChild(b);
+  });
+  function markPreset() { Array.prototype.forEach.call(pbox.children, function (b, i) { b.classList.toggle("on", i === state.preset); }); }
+  function loadPreset(i) {
+    var p = PRESETS[i];
+    state.preset = i; markPreset();
+    if (p.formula) { ta.value = p.formula; drawCursor(); $("ferr").hidden = true; setSpec(LS.specFromParsed(LS.parse(p.formula)), "formel"); }
+    else { setSpec(p.table(), "tabelle"); }
+  }
+
+  /* ---------- table editor */
+  var nin = $("nin"), nout = $("nout");
+  for (var i = 1; i <= 6; i++) nin.add(new Option(String(i), String(i)));
+  function syncSelects() {
+    var s = state.spec; if (!s) return;
+    nin.value = String(s.inputs.length);
+    var want = [1, 2, 3, 4]; if (want.indexOf(s.outputs.length) < 0) want.push(s.outputs.length);
+    nout.innerHTML = ""; want.forEach(function (k) { nout.add(new Option(String(k), String(k))); });
+    nout.value = String(s.outputs.length);
+  }
+  function plainCopy(spec) { return { inputs: spec.inputs.slice(), outputs: spec.outputs.map(function (o) { return { name: o.name, vals: o.vals.slice() }; }) }; }
+  nin.addEventListener("change", function () {
+    var n = +nin.value, s = state.spec, R = 1 << n;
+    var outs = s.outputs.map(function (o) { return { name: o.name, vals: new Array(R).fill(0) }; });
+    setSpec({ inputs: LETTERS.slice(0, n).split(""), outputs: outs }, "tabelle", true);
+  });
+  nout.addEventListener("change", function () {
+    var m = +nout.value, s = plainCopy(state.spec), R = 1 << s.inputs.length;
+    while (s.outputs.length > m) s.outputs.pop();
+    while (s.outputs.length < m) { var nm = "Y" + (s.outputs.length + 1); while (s.outputs.some(function (o) { return o.name === nm; })) nm += "_"; s.outputs.push({ name: nm, vals: new Array(R).fill(0) }); }
+    setSpec(s, "tabelle", true);
+  });
+  $("tozero").addEventListener("click", function () {
+    var s = plainCopy(state.spec); s.outputs.forEach(function (o) { o.vals.fill(0); }); setSpec(s, "tabelle");
+  });
+  $("toformula").addEventListener("click", function () {
+    if (!state.res) return;
+    var lines = state.res.outputs.map(function (o, k) { return (/^[A-Za-z_][A-Za-z_0-9]*$/.test(o) ? o : "Y" + (k + 1)) + " = " + state.res.dnf[k].text; });
+    ta.value = lines.join("\n"); setMode("formel"); fromFormula(); drawCursor();
+  });
+
+  function setSpec(spec, source, later) {
+    state.spec = spec; state.specSource = source; state.row = Math.min(state.row, (1 << spec.inputs.length) - 1);
+    $("fnote").hidden = source !== "tabelle";
+    syncSelects();
+    if (later) { renderTable(true); markStale(true, "rechnet"); clearTimeout(state.timer); state.timer = setTimeout(run, 380); }
+    else run();
+  }
+  function markStale(on, why) {
+    ["sec-erg", "sec-sch", "sec-steps", "sec-exp"].forEach(function (id) { $(id).classList.toggle("stale", on); });
+    ["copyv", "downv", "copyf"].forEach(function (id) { $(id).disabled = on; });
+    if (on) {
+      state.job++;
+      var b = $("badges").querySelector(".stalebadge");
+      if (!b) { b = document.createElement("span"); b.className = "badge busy stalebadge"; $("badges").prepend(b); }
+      b.innerHTML = why === "rechnet" ? "rechnet<span class='busy-dots'></span>" : esc(why);
+    }
+  }
+
+  /* ---------- truth table */
+  function renderTable(stale) {
+    var s = state.spec, res = state.res, n = s.inputs.length, R = 1 << n, cols = res && !stale ? LS.nodeColumns(res.net) : null;
+    var h = "<thead><tr><th class='rn' title='Zeile'>#</th>" + s.inputs.map(function (v) { return "<th>" + esc(v) + "</th>"; }).join("") + "<th class='sep'></th>" +
+      s.outputs.map(function (o) { return "<th>" + esc(o.name) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    for (var r = 0; r < R; r++) {
+      h += "<tr data-r='" + r + "'" + (r === state.row ? " class='cur'" : "") + "><td class='rn'>" + r + "</td>";
+      for (var i = 0; i < n; i++) h += "<td class='in'>" + ((r >> (n - 1 - i)) & 1) + "</td>";
+      h += "<td class='sep'></td>";
+      s.outputs.forEach(function (o, k) {
+        var v = o.vals[r], txt = v === 2 ? "x" : String(v);
+        var sub = v === 2 && cols ? "<sub>" + cols[res.net.outs[k]][r] + "</sub>" : "";
+        h += "<td class='out'><button data-k='" + k + "' class='v" + (v === 2 ? "x" : v) + "' aria-label='" + esc(o.name) + " in Zeile " + r + ": " + (v === 2 ? "egal" : v) + "'>" + txt + sub + "</button></td>";
+      });
+      h += "</tr>";
+    }
+    $("tt").innerHTML = h + "</tbody>";
+    var dc = s.outputs.some(function (o) { return o.vals.indexOf(2) >= 0; });
+    $("ttnote").textContent = (dc ? "x = egal. Die kleine Ziffer daneben zeigt, was die Schaltung dort ausgibt. " : "") +
+      "Tippe auf eine Zeile, um die Schalter zu setzen" + (state.mode === "tabelle" ? ", auf eine Ausgabe-Zelle, um sie zu ändern." : ". Ausgabe-Zellen kannst du direkt ändern, dann wird aus der Formel eine eigene Tabelle.");
+  }
+  $("tt").addEventListener("click", function (e) {
+    var tr = e.target.closest("tr[data-r]"); if (!tr) return;
+    var r = +tr.dataset.r, btn = e.target.closest("button[data-k]");
+    if (btn) {
+      var s = plainCopy(state.spec), k = +btn.dataset.k, v = s.outputs[k].vals[r];
+      s.outputs[k].vals[r] = v === 0 ? 1 : v === 1 ? 2 : 0;
+      state.row = r; state.preset = -1; markPreset();
+      if (state.mode !== "tabelle") setMode("tabelle");
+      setSpec(s, "tabelle", true);
+      var again = document.querySelector("tr[data-r='" + r + "'] button[data-k='" + k + "']"); if (again) again.focus();
+      return;
+    }
+    setRow(r);
+  });
+
+  /* ---------- synthesis (fast pass, then a longer exact search when it can still help) */
+  function run() {
+    var job = ++state.job, spec = state.spec;
+    var res;
+    try { res = LS.synthesize(spec, { budget: 200000 }); }
+    catch (e) { $("summary").textContent = "FEHLER: " + e.message; markStale(true, "Fehler"); return; }
+    state.res = res; state.searching = false;
+    markStale(false);
+    var canSearchMore = !res.proven && spec.inputs.length <= 4;
+    if (canSearchMore) state.searching = true;
+    renderAll();
+    if (canSearchMore) {
+      clearTimeout(state.longTimer);
+      state.longTimer = setTimeout(function () {
+        if (job !== state.job) return;
+        var r2 = LS.synthesize(spec, { budget: 20000000 });
+        if (job !== state.job) return;
+        state.res = r2; state.searching = false; renderAll();
+      }, 650);
+    }
+  }
+  function renderAll() { renderTable(); renderResult(); renderCircuit(); renderSteps(); renderExport(); }
+
+  function fmt(n) { return n.toLocaleString("de-DE"); }
+  function renderResult() {
+    var r = state.res, b = [];
+    if (r.method === "exakt" || r.proven) b.push("<span class='badge ok'>[OK] bewiesen minimal</span>");
+    else b.push("<span class='badge warn'>[~] heuristisch</span>");
+    if (state.searching) b.push("<span class='badge busy'>suche kleinere Schaltung<span class='busy-dots'></span></span>");
+    b.push("<span class='badge ok'>[OK] alle " + fmt(r.verifiedRows) + " Zeilen geprüft</span>");
+    $("badges").innerHTML = b.join("");
+    var save = r.textbook.count - r.gates, pct = r.textbook.count ? Math.round(100 * save / r.textbook.count) : 0;
+    var tbHint = r.textbook.kind === "formel" ? "deine Formel, jeder Operator einzeln" : "minimierte DNF, Gatter für Gatter";
+    $("kpis").innerHTML =
+      kpi("NAND-Gatter", fmt(r.gates), r.proven ? "weniger geht nicht" : (r.lowerBound > 0 ? "mindestens " + r.lowerBound + " (bewiesen)" : "kleinste gefundene")) +
+      kpi("Lehrbuch-Weg", fmt(r.textbook.count), tbHint) +
+      kpi("Ersparnis", save > 0 ? pct + " %" : "0 %", save > 0 ? fmt(save) + " Gatter weniger als im Lehrbuch" : "Lehrbuch ist hier schon so klein") +
+      kpi("Tiefe", fmt(r.depth), "Gatter hintereinander auf dem längsten Weg");
+    var how = r.method === "exakt"
+      ? (r.how === "tabelle" ? "Für bis zu 3 Eingänge und einen Ausgang kennt die Seite für jede der 256 Funktionen die kleinste Schaltung (alle Schaltungen bis 10 Gatter durchprobiert)."
+        : "Die Seite hat alle Schaltungen mit weniger Gattern durchprobiert (" + fmt(r.visited) + " Teilschaltungen) und keine kleinere gefunden.")
+      : r.proven ? "Die Suche hat alle Schaltungen mit weniger Gattern durchprobiert (" + fmt(r.visited) + " Teilschaltungen): keine passt. Diese ist also minimal."
+      : "Bei " + r.inputs.length + " Eingängen" + (r.outputs.length > 1 ? " und " + r.outputs.length + " Ausgängen" : "") + " ist Durchprobieren zu teuer. Die Seite nimmt den kleinsten von mehreren Bauwegen und verbessert ihn danach." +
+        (r.lowerBound > 0 ? " Bewiesen ist: unter " + r.lowerBound + " Gattern geht es nicht." : "");
+    $("summary").textContent = how;
+  }
+  function kpi(k, v, h) { return "<div class='kpi'><div class='k'>" + k + "</div><div class='v'>" + v + "</div><div class='h'>" + h + "</div></div>"; }
+
+  /* ---------- circuit */
+  function setRow(r) {
+    state.row = r;
+    document.querySelectorAll("#tt tr.cur").forEach(function (t) { t.classList.remove("cur"); });
+    var tr = document.querySelector("#tt tr[data-r='" + r + "']"); if (tr) tr.classList.add("cur");
+    paintSignals();
+  }
+  var svgEls = null;
+  function renderCircuit() {
+    var r = state.res, net = r.net, L = LS.layout(net), names = r.inputs, first = net.n + 2;
+    var NS = "http://www.w3.org/2000/svg", p = [];
+    function pt(key, asSink, pin) {
+      var it = L.items[key];
+      if (!asSink) return it.kind === "in" ? [it.x + 22, it.y] : it.kind === "gate" ? [it.x + 20, it.y] : [it.x, it.y];
+      if (it.kind === "gate") return [it.x - 22, it.y + (pin === 0 ? -7 : pin === 1 ? 7 : 0)];
+      if (it.kind === "out") return [it.x - 12, it.y];
+      return [it.x, it.y];
+    }
+    var wires = [];
+    L.edges.forEach(function (e, ei) {
+      var d = "";
+      if (e.konst) {
+        var s = pt(e.pts[0], true, e.pin);
+        d = "M" + (s[0] - 30) + " " + s[1] + "H" + s[0];
+        p.push("<text x='" + (s[0] - 44) + "' y='" + (s[1] + 4) + "'>" + e.src + "</text>");
+      } else {
+        var pts = [];
+        for (var j = 0; j < e.pts.length; j++) pts.push(j === 0 ? pt(e.pts[0], false) : pt(e.pts[j], j === e.pts.length - 1, e.pin));
+        d = "M" + pts[0][0] + " " + pts[0][1];
+        for (j = 1; j < pts.length; j++) {
+          var a = pts[j - 1], b = pts[j], mx = (a[0] + b[0]) / 2;
+          d += "C" + mx + " " + a[1] + " " + mx + " " + b[1] + " " + b[0] + " " + b[1];
+        }
+      }
+      wires.push(e.src);
+      p.push("<path class='wire' data-src='" + e.src + "' d='" + d + "'/>");
+    });
+    Object.keys(L.items).forEach(function (k) {
+      var it = L.items[k], x = it.x, y = it.y;
+      if (it.kind === "in") {
+        p.push("<g class='sw' data-in='" + (it.node - 2) + "' role='button' tabindex='-1'><rect x='" + (x - 22) + "' y='" + (y - 18) + "' width='44' height='36' rx='3'/><text x='" + x + "' y='" + (y + 5) + "' text-anchor='middle'>" + esc(names[it.node - 2]) + "=<tspan class='v'>0</tspan></text></g>");
+      } else if (it.kind === "gate") {
+        var gi = it.node - first, two = net.a[gi] !== net.b[gi];
+        p.push("<g class='gate' data-node='" + it.node + "'>" +
+          "<path d='M" + (x - 22) + " " + (y - 7) + "h8M" + (x - 22) + " " + (y + 7) + "h8'/>" +
+          "<path d='M" + (x - 14) + " " + (y - 13) + "h12a13 13 0 0 1 0 26h-12z'/><circle cx='" + (x + 15) + "' cy='" + y + "' r='3.5'/>" +
+          "<text x='" + (x - 6) + "' y='" + (y + 3.5) + "' text-anchor='middle'>" + LS.nodeName(net, names, it.node) + "</text></g>");
+        if (!two) p.push("<path class='wire' data-src='" + net.a[gi] + "' d='M" + (x - 22) + " " + (y - 7) + "V" + (y + 7) + "'/>");
+      } else if (it.kind === "out") {
+        p.push("<g class='lamp' data-out='" + it.k + "'><circle cx='" + x + "' cy='" + y + "' r='11'/><text x='" + (x + 18) + "' y='" + (y + 5) + "'>" + esc(r.outputs[it.k]) + "=<tspan class='v'>0</tspan></text></g>");
+      }
+    });
+    var W = L.width + 40, H = Math.max(L.height, 80);
+    $("svgwrap").innerHTML = "<svg class='circ' xmlns='" + NS + "' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "' role='img' aria-label='Schaltplan mit " + net.a.length + " NAND-Gattern'>" + p.join("") + "</svg>";
+    $("svgwrap").querySelectorAll(".sw").forEach(function (g) { g.addEventListener("click", function () { toggle(+g.dataset.in); }); });
+    // HTML switches (44 px targets)
+    var sw = names.map(function (v, i) { return "<button data-in='" + i + "' aria-pressed='false'>" + esc(v) + " = 0</button>"; }).join("");
+    sw += r.outputs.map(function (o, k) { return "<span class='outv' data-out='" + k + "'>" + esc(o) + " = 0</span>"; }).join("");
+    $("switches").innerHTML = sw;
+    $("switches").querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { toggle(+b.dataset.in); }); });
+    svgEls = { wires: $("svgwrap").querySelectorAll(".wire"), gates: $("svgwrap").querySelectorAll(".gate"), sws: $("svgwrap").querySelectorAll(".sw"), lamps: $("svgwrap").querySelectorAll(".lamp") };
+    paintSignals();
+  }
+  function toggle(i) { var n = state.res.inputs.length; setRow(state.row ^ (1 << (n - 1 - i))); }
+  function paintSignals() {
+    var r = state.res, v = LS.simulate(r.net, state.row), n = r.inputs.length;
+    svgEls.wires.forEach(function (w) { w.classList.toggle("hi", v[+w.dataset.src] === 1); });
+    svgEls.gates.forEach(function (g) { g.classList.toggle("hi", v[+g.dataset.node] === 1); });
+    svgEls.sws.forEach(function (g) { var b = v[2 + (+g.dataset.in)]; g.classList.toggle("hi", b === 1); g.querySelector(".v").textContent = b; });
+    svgEls.lamps.forEach(function (g) { var b = v[r.net.outs[+g.dataset.out]]; g.classList.toggle("hi", b === 1); g.querySelector(".v").textContent = b; });
+    $("switches").querySelectorAll("button").forEach(function (b) { var x = (state.row >> (n - 1 - (+b.dataset.in))) & 1; b.setAttribute("aria-pressed", String(x === 1)); b.textContent = r.inputs[+b.dataset.in] + " = " + x; });
+    $("switches").querySelectorAll(".outv").forEach(function (s) { var k = +s.dataset.out; s.textContent = r.outputs[k] + " = " + v[r.net.outs[k]]; s.classList.toggle("amber", false); });
+  }
+
+  /* ---------- step by step */
+  function shortFormula(col, n, names) {
+    var on = LS.qm(col, n), off = LS.qm(col.map(function (x) { return 1 - x; }), n);
+    var d = LS.formatDNF(on, n, names), k = LS.formatKNF(off, n, names);
+    return k.length < d.length ? k : d;
+  }
+  function renderSteps() {
+    var r = state.res, n = r.inputs.length, names = r.inputs, net = r.net, first = net.n + 2, h = [];
+    var useKnf = r.school.form === "knf";
+    h.push("<p class='dim'>Teil 1 ist der Schulweg zum Nachrechnen. Teil 2 beschreibt genau die Schaltung im Schaltplan.</p>");
+    h.push("<h3 style='font-size:var(--fs);margin:var(--s3) 0 var(--s1)'>Teil 1: Schulweg</h3><ol class='steps'>");
+    var dnfLines = r.outputs.map(function (o, k) { return "<div><span class='f'>" + esc(o) + " = " + esc(r.dnf[k].text) + "</span></div>"; }).join("");
+    var knfLines = r.outputs.map(function (o, k) { return "<div><span class='f'>" + esc(o) + " = " + esc(r.knf[k].text) + "</span></div>"; }).join("");
+    var dc = r.spec.outputs.some(function (o) { return o.vals.indexOf(2) >= 0; });
+    var allExact = r.dnf.concat(r.knf).every(function (f) { return f.exact; });
+    h.push("<li><b>Minimieren.</b> Aus den 1-Zeilen der Tabelle sucht das Quine-McCluskey-Verfahren " + (allExact ? "die kürzeste" : "eine möglichst kurze (die Suche nach der allerkürzesten wurde hier abgekürzt)") + " ODER-Verknüpfung von UND-Termen (DNF)" + (dc ? ". Bei x-Zeilen darf es frei wählen" : "") + ":" + dnfLines +
+      "Aus den 0-Zeilen entsteht genauso die " + (allExact ? "kürzeste " : "") + "KNF (UND-Verknüpfung von ODER-Klammern):" + knfLines + "</li>");
+    var invVars = {};
+    (useKnf ? r.knf : r.dnf).forEach(function (f) { f.terms.forEach(function (t) { LS.termLits(t, n).forEach(function (l) { if (useKnf ? !l.neg : l.neg) invVars[names[l.i]] = 1; }); }); });
+    var iv = Object.keys(invVars).sort();
+    h.push("<li><b>NICHT.</b> Ein NAND mit zwei gleichen Eingängen ist ein Inverter: <span class='f'>¬A = NAND(A, A)</span>. " +
+      (iv.length ? "Für die " + (useKnf ? "KNF" : "DNF") + " brauchst du " + iv.length + " davon: " + iv.map(function (v) { return "¬" + v; }).join(", ") + "." : "Hier brauchst du keinen.") + "</li>");
+    h.push("<li><b>UND.</b> NAND ist ein UND mit Inverter dahinter: <span class='f'>A·B = NAND(NAND(A, B), NAND(A, B))</span>, also 2 Gatter. Ein Term mit k Variablen braucht k − 1 solche UND-Stufen.</li>");
+    h.push("<li><b>ODER nach De Morgan.</b> <span class='f'>A + B = ¬(¬A · ¬B) = NAND(¬A, ¬B)</span>, also 3 Gatter mit den zwei Invertern. " +
+      "Trick für die DNF: Jeder UND-Term liegt nach seinem letzten NAND schon negiert vor. Das ODER braucht dann keine eigenen Inverter mehr, so entsteht die zweistufige NAND-NAND-Form.</li>");
+    h.push("<li><b>Zählen.</b> Gatter für Gatter übersetzt (NICHT 1, UND 2, ODER 3) kostet die DNF <b>" + r.textbookDNF + "</b> und die KNF <b>" + r.textbookKNF + "</b> NAND-Gatter." +
+      (r.textbook.kind === "formel" ? " Deine Formel genau so übersetzt, wie du sie geschrieben hast (XOR als Baustein aus 4 NAND): <b>" + r.textbook.count + "</b>." : "") + "</li></ol>");
+
+    h.push("<h3 style='font-size:var(--fs);margin:var(--s4) 0 var(--s1)'>Teil 2: Die Schaltung im Schaltplan (" + r.gates + " NAND)</h3><ol class='steps'>");
+    if (r.method === "exakt" && r.how === "tabelle") h.push("<li><b>Gefunden durch Durchprobieren.</b> Ein Programm hat einmal alle Schaltungen aus bis zu 10 NAND-Gattern für 3 Eingänge aufgezählt. Für deine Funktion ist dies die kleinste. Sie sieht oft anders aus als der Schulweg, weil sie Zwischenergebnisse mehrfach nutzt.</li>");
+    else if (r.method === "exakt") h.push("<li><b>Gefunden durch Durchprobieren.</b> Die Seite hat jede Schaltung mit weniger Gattern geprüft (" + fmt(r.visited) + " Teilschaltungen). Keine passt zur Tabelle, diese ist also die kleinste.</li>");
+    else {
+      var howTxt = { formel: "deine Formel direkt", dnf: "die DNF", knf: "die KNF", faktor: "die ausgeklammerte DNF", "faktor-neg": "die ausgeklammerte KNF", shannon: "die Shannon-Zerlegung (A ? f1 : f0, Variable für Variable)", mix: "eine Mischung: pro Ausgang der günstigste Weg" }[r.how] || r.how;
+      var fromFormula = r.spec.outputs.every(function (o) { return !!o.ast; });
+      h.push("<li><b>Mehrere Bauwege, der kleinste gewinnt.</b> Die Seite baut " + (fromFormula ? "deine Formel direkt, " : "") + "die DNF, die KNF, ausgeklammerte Formen und Shannon-Zerlegungen in vielen Variablen-Reihenfolgen. Gleiche Teile werden nur einmal gebaut, auch zwischen den Ausgängen. Am kleinsten war " + howTxt + ".</li>");
+      h.push("<li><b>Nachbessern.</b> Danach ersetzt sie kleine Teilschaltungen mit bis zu 3 Eingängen durch bewiesen kleinste Bausteine und probiert, ob sich ein Gatter durch ein schon vorhandenes Signal ersetzen lässt. Jede Änderung muss alle Zeilen der Tabelle weiter erfüllen.</li>");
+      if (r.proven) h.push("<li><b>Beweis.</b> Alle Schaltungen mit weniger Gattern wurden durchprobiert (" + fmt(r.visited) + " Teilschaltungen): keine passt.</li>");
+      else if (r.lowerBound > 0) h.push("<li><b>Untere Grenze.</b> Alle Schaltungen mit weniger als " + r.lowerBound + " Gattern sind durchprobiert und passen nicht. Zwischen " + r.lowerBound + " und " + r.gates + " ist offen.</li>");
+    }
+    var colsAll = net.a.length <= 80 ? LS.nodeColumns(net) : null;
+    var gl = [];
+    for (var g = 0; g < net.a.length; g++) {
+      var x = first + g, A = LS.nodeName(net, names, net.a[g]), B = LS.nodeName(net, names, net.b[g]);
+      var line = "<span class='gn'>" + LS.nodeName(net, names, x) + "</span> = NAND(" + A + ", " + B + ")";
+      if (net.a[g] === net.b[g]) line += "   = ¬" + A;
+      if (colsAll) line += "   → " + esc(shortFormula(colsAll[x], n, names));
+      gl.push("<div>" + line + "</div>");
+    }
+    net.outs.forEach(function (o, k) { gl.push("<div><span class='gn'>" + esc(r.outputs[k]) + "</span> = " + LS.nodeName(net, names, o) + "</div>"); });
+    h.push("<li><b>Gatter für Gatter.</b> Rechts vom Pfeil steht, was das Gatter insgesamt berechnet. Damit kannst du jede Zeile selbst nachprüfen." +
+      "<div class='glist'>" + (gl.length ? gl.join("") : "<div>Keine Gatter nötig: der Ausgang ist ein Eingang oder eine Konstante.</div>") + "</div></li>");
+    h.push("<li><b>Geprüft.</b> Die Schaltung wurde an allen " + fmt(r.verifiedRows) + " Zeilen simuliert" + (dc ? " (x-Zeilen ausgenommen)" : "") + " und stimmt überall mit der Tabelle.</li></ol>");
+    $("steps").innerHTML = h.join("");
+  }
+
+  /* ---------- export */
+  function renderExport() {
+    var r = state.res;
+    $("verilog").textContent = LS.verilog(r);
+    var lines = [];
+    r.outputs.forEach(function (o, k) { lines.push("DNF  " + o + " = " + r.dnf[k].text); });
+    r.outputs.forEach(function (o, k) { lines.push("KNF  " + o + " = " + r.knf[k].text); });
+    lines.push("");
+    r.outputs.forEach(function (o, k) { lines.push("// ASCII  " + o + " = " + LS.formatAst(LS.dnfAst(r.dnf[k].terms, r.inputs.length, r.inputs), "ascii")); });
+    $("formulas").textContent = lines.join("\n");
+  }
+  function copyText(text, btn) {
+    function done(ok) { $("copymsg").textContent = ok ? "kopiert" : "Kopieren ging nicht, bitte markieren"; setTimeout(function () { $("copymsg").textContent = ""; }, 2200); }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback()); });
+    else done(fallback());
+    function fallback() {
+      var t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(t); return ok;
+    }
+  }
+  $("copyv").addEventListener("click", function () { copyText($("verilog").textContent); });
+  $("copyf").addEventListener("click", function () { copyText($("formulas").textContent); });
+  $("downv").addEventListener("click", function () {
+    var blob = new Blob([$("verilog").textContent], { type: "text/plain" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "logik.v"; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  });
+
+  /* ---------- start */
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  drawCursor();
+  fromFormula();
+})();
+</script>
+</body>
+</html>
