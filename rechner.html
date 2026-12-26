@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Handschrift-Rechner · Nand2Net</title>
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t:240ms;--t-slow:520ms;--stagger:45ms}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Seite */
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3);padding:var(--s5) var(--s4) var(--s3);max-width:1280px;margin:0 auto}
+.logo b{color:var(--brand-ink)}
+a.back{color:var(--brand-ink);text-decoration:none;font-size:var(--fs-sm)}
+a.back:hover{text-decoration:underline}
+main{max-width:1280px;margin:0 auto;padding:0 var(--s4) var(--s7);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+.lead{max-width:72ch;color:var(--text-2);margin:var(--s1) 0 var(--s3)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+button,select{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+button.active{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s4);min-width:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+canvas{display:block;max-width:100%}
+.nums{display:flex;flex-wrap:wrap;gap:var(--s5);margin:var(--s2) 0}
+.nums div{font-size:var(--fs-xs);color:var(--text-2);text-transform:uppercase;letter-spacing:.06em}
+.nums b{display:block;font:650 28px/1.1 var(--mono);color:var(--text);letter-spacing:0;text-transform:none}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--brand)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--fs-xs);color:var(--text-2);margin-top:var(--s2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+svg text{fill:var(--text-3);font:11px var(--font)}
+.info{font-size:var(--fs-sm);color:var(--text-2);line-height:1.6;max-width:62ch}
+.info b{color:var(--text)}
+#pad{width:240px;max-width:100%;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair}
+.big{font:650 56px/1 var(--mono);color:var(--brand-ink)}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2)}
+.tiles figure{margin:0;text-align:center;font-size:var(--fs-xs);color:var(--text-2)}
+.tiles canvas{width:100%;height:auto;image-rendering:pixelated;border-radius:var(--r-sm);border:1px solid var(--border)}
+.calc{display:flex;flex-wrap:wrap;gap:var(--s4);align-items:center}
+.pad{width:200px;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair}
+.ops{display:grid;gap:var(--s2)}
+.ops button{font:650 24px var(--mono);width:52px;height:52px;padding:0}
+.go{font-weight:650;background:var(--brand);color:#fff;border-color:var(--brand);padding:10px 18px}
+.go:hover{filter:brightness(1.1)}
+.eq{font:650 44px/1.1 var(--mono);color:var(--text)}
+.eq b{color:var(--brand-ink)}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+@media(min-width:1000px){.grid3{grid-template-columns:300px minmax(0,1fr) minmax(0,1.1fr)}}
+.regs{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font:var(--fs-sm) var(--mono);margin-top:var(--s2)}
+.regs span:nth-child(odd){color:var(--text-3)}
+.regs .bin{font-size:11px;color:var(--text-3);letter-spacing:.5px}
+.flash{animation:fl .5s var(--ease-out)}
+@keyframes fl{from{background:var(--brand-soft)}to{background:transparent}}
+#list{font:12px/1.55 var(--mono);color:var(--text-2);max-height:430px;overflow:auto;margin-top:var(--s2);padding-right:4px}
+#list div{padding:0 6px;border-radius:4px;white-space:pre}
+#list div.cur{background:var(--brand-soft);color:var(--brand-ink);font-weight:600}
+#list div.cop{background:color-mix(in srgb,var(--warn) 25%,transparent);color:var(--text)}
+.mem{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-top:var(--s2)}
+.mem div{font:11px/1.2 var(--mono);padding:5px 3px;border-radius:4px;background:var(--surface-2);border:1px solid var(--border);text-align:center;min-width:0;overflow:hidden}
+.mem div i{display:block;font-style:normal;font-size:9px;color:var(--text-3)}
+.mem .pa{border-color:color-mix(in srgb,var(--brand) 60%,transparent)}
+.mem .pb{border-color:color-mix(in srgb,var(--ok) 60%,transparent)}
+.mem .port{background:color-mix(in srgb,var(--warn) 18%,transparent);border-color:var(--warn)}
+.mem .var{border-color:var(--border-strong)}
+.minis{display:flex;gap:var(--s3);margin-top:var(--s3);flex-wrap:wrap}
+.minis figure{margin:0;font-size:var(--fs-xs);color:var(--text-2);text-align:center}
+.minis canvas{width:96px;height:96px;image-rendering:pixelated;border:1px solid var(--border);border-radius:4px;display:block;margin-bottom:4px}
+code{font-family:var(--mono)}
+</style>
+</head>
+<body>
+<header class="rein">
+  <h1 class="logo"><b>Nand2Net</b> Handschrift-Rechner</h1>
+  <span class="chip ok">Prozessor läuft im Browser</span>
+  <a class="back" href="labor.html">Labor</a> · <a class="back" href="soc.html">Prozessor fragt die KI</a> · <a class="back" href="kosmos.html">Kosmos</a>
+</header>
+<main>
+  <p class="lead rein" style="--i:1">Zeichne zwei Ziffern. Dann führt der Prozessor N2 ein Programm aus, das in der Projektsprache N2 geschrieben ist: Er lässt die KI-Schaltung beide Ziffern lesen und rechnet selbst. Mal rechnet er durch wiederholtes Addieren, denn einen Mal-Befehl hat er nicht. Jeder Takt ist hier zu sehen.</p>
+  <section class="card rein" style="--i:2">
+    <div class="calc">
+      <div><span class="label">Erste Ziffer</span><br><canvas class="pad" id="p0" width="240" height="240" aria-label="Erste Ziffer"></canvas></div>
+      <div class="ops"><button id="op0" class="active" aria-label="plus">+</button><button id="op1" aria-label="mal">×</button></div>
+      <div><span class="label">Zweite Ziffer</span><br><canvas class="pad" id="p1" width="240" height="240" aria-label="Zweite Ziffer"></canvas></div>
+      <div style="display:grid;gap:var(--s2)">
+        <button class="go" id="go">Rechnen lassen</button>
+        <div class="row"><button id="now">Sofort</button><button id="clear">Löschen</button></div>
+        <label class="info">Tempo <input id="speed" type="range" min="0" max="10" value="5"></label>
+      </div>
+      <div class="eq" id="eq">? + ? = ?</div>
+    </div>
+  </section>
+  <section class="grid3">
+    <div class="card rein" style="--i:3"><span class="label">Prozessor</span>
+      <div class="nums"><div>Takt<b id="n-step">0</b></div><div>Fragen an die KI<b id="n-ask">0</b></div></div>
+      <div class="regs" id="regs"></div>
+      <div class="minis"><figure><canvas id="mA" width="12" height="12"></canvas>mem[16..24]: was die KI sieht</figure><figure><canvas id="mB" width="12" height="12"></canvas>mem[0..8]: zweites Bild</figure></div>
+      <p class="info" id="state" style="margin-top:var(--s3)">Bereit.</p></div>
+    <div class="card rein" style="--i:4"><span class="label">Maschinenbefehle (<span id="ninst"></span>)</span><div id="list"></div></div>
+    <div class="card rein" style="--i:5"><span class="label">Speicher, 64 Wörter</span>
+      <div class="mem" id="mem"></div>
+      <p class="info" style="margin-top:var(--s2)">Blau: Bild für die KI. Grün: zweites Bild. Orange: <code>mem[25]</code>, die Leitung zur KI. Ab 32: Variablen des Programms.</p>
+      <details style="margin-top:var(--s3)"><summary class="info">Programm in der Sprache N2 zeigen</summary><pre id="src" style="font:12px/1.5 var(--mono);color:var(--text-2);white-space:pre-wrap"></pre></details></div>
+  </section>
+</main>
+<script src="gatenet.js"></script>
+<script src="gatenet-logic.js"></script>
+<script src="programs.js"></script>
+<script src="n2.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const P = window.PROGRAMS["calculator.n2"], net = window.GATENET;
+const css = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
+$("#src").textContent = P.source; $("#ninst").textContent = P.words.length + " Befehle";
+$("#list").innerHTML = P.listing.map((l, i) => `<div>${String(i).padStart(3, " ")}  ${l}</div>`).join("");
+$("#mem").innerHTML = Array.from({ length: 64 }, (_, i) => `<div class="${i >= 16 && i <= 24 ? "pa" : i <= 8 ? "pb" : i === 25 ? "port" : i >= 32 ? "var" : ""}"><i>${i}</i><span>0</span></div>`).join("");
+const VARS = { 32: "a", 33: "i", 34: "b", 35: "r", 36: "n" };
+let op = 0;
+$("#op0").onclick = () => { op = 0; $("#op0").classList.add("active"); $("#op1").classList.remove("active"); label(); };
+$("#op1").onclick = () => { op = 1; $("#op1").classList.add("active"); $("#op0").classList.remove("active"); label(); };
+const label = () => { if (!cpu || !cpu.halted) $("#eq").innerHTML = `? ${op ? "×" : "+"} ? = ?`; };
+
+/* drawing pads */
+const pads = [0, 1].map((k) => {
+  const c = $("#p" + k), ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = 20;
+  const st = { c, ctx, empty: true, draw: false, last: null, example: true };
+  const pos = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * 240 / r.width, (e.clientY - r.top) * 240 / r.height]; };
+  st.stroke = (pts) => { ctx.strokeStyle = css("--text"); ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach((p) => ctx.lineTo(...p)); if (pts.length === 1) ctx.lineTo(pts[0][0] + 0.1, pts[0][1]); ctx.stroke(); st.empty = false; };
+  c.addEventListener("pointerdown", (e) => { if (st.example) { ctx.clearRect(0, 0, 240, 240); st.example = false; } st.draw = true; st.last = pos(e); c.setPointerCapture(e.pointerId); st.stroke([st.last]); });
+  c.addEventListener("pointermove", (e) => { if (!st.draw) return; const p = pos(e); st.stroke([st.last, p]); st.last = p; });
+  c.addEventListener("pointerup", () => { st.draw = false; });
+  st.bits = () => { const d = ctx.getImageData(0, 0, 240, 240).data, g = new Float32Array(240 * 240); for (let i = 0; i < g.length; i++) g[i] = d[i * 4 + 3]; return st.empty ? null : normalise(g, 240, 240); };
+  return st;
+});
+pads[0].stroke([[70, 60], [150, 60], [150, 120], [80, 120], [80, 185], [165, 185]]);       // an example "2"
+pads[1].stroke([[150, 50], [80, 140], [170, 140]]); pads[1].stroke([[140, 100], [140, 195]]); // an example "4"
+$("#clear").onclick = () => { stop(); pads.forEach((p) => { p.ctx.clearRect(0, 0, 240, 240); p.empty = true; p.example = false; }); cpu = null; label(); };
+
+/* CPU */
+let cpu = null, timer = 0, prevRam = new Uint16Array(64);
+function load() {
+  const b0 = pads[0].bits(), b1 = pads[1].bits();
+  if (!b0 || !b1) { $("#state").textContent = "Bitte zwei Ziffern zeichnen."; return false; }
+  cpu = new N2(P.words, net, runCircuit);
+  const put = (base, bits) => { for (let w = 0; w < 9; w++) { let v = 0; for (let k = 0; k < 16; k++) v |= bits[16 * w + k] << k; cpu.ram[base + w] = v; } };
+  put(16, b0); put(0, b1); cpu.ram[9] = op; prevRam = cpu.ram.slice(); return true;
+}
+function mini(canvas, base) {
+  const x = canvas.getContext("2d"); x.clearRect(0, 0, 12, 12); x.fillStyle = css("--text");
+  for (let w = 0; w < 9; w++) for (let k = 0; k < 16; k++) { const p = 16 * w + k; if ((cpu.ram[base + w] >> k) & 1) x.fillRect(p % 12, Math.floor(p / 12), 1, 1); }
+}
+function show() {
+  if (!cpu) return;
+  $("#n-step").textContent = cpu.steps.toLocaleString("de-DE"); $("#n-ask").textContent = cpu.asks;
+  $("#regs").innerHTML = [0, 1, 2, 3].map((i) => `<span>r${i}</span><span>${N2.signed(cpu.r[i])} <span class="bin">${cpu.r[i].toString(2).padStart(16, "0")}</span></span>`).join("") + `<span>pc</span><span>${cpu.pc}</span>`;
+  const rows = $("#list").children; [...rows].forEach((r) => r.classList.remove("cur", "cop"));
+  const cur = rows[Math.min(cpu.pc, rows.length - 1)]; if (cur) { cur.classList.add("cur"); const L = $("#list"); if (cur.offsetTop < L.scrollTop || cur.offsetTop > L.scrollTop + L.clientHeight - 30) L.scrollTop = cur.offsetTop - L.clientHeight / 2; }
+  const cells = $("#mem").children;
+  for (let i = 0; i < 64; i++) {
+    const v = i === 25 ? cpu.read(25) : cpu.ram[i], s = cells[i].lastChild, txt = (i >= 32 && VARS[i] ? VARS[i] + "=" : "") + N2.signed(v);
+    if (s.textContent !== txt) { s.textContent = txt; if (cpu.steps) { cells[i].classList.remove("flash"); void cells[i].offsetWidth; cells[i].classList.add("flash"); } }
+  }
+  mini($("#mA"), 16); mini($("#mB"), 0);
+  if (cpu.lastLoad === 25) { const prev = rows[(cpu.pc + rows.length - 1) % rows.length]; prev && prev.classList.add("cop"); $("#state").textContent = "Die KI-Schaltung hat geantwortet: " + cpu.lastAnswer; }
+  if (cpu.halted) {
+    const a = N2.signed(cpu.ram[10]), b = N2.signed(cpu.ram[11]), r = N2.signed(cpu.ram[12]);
+    $("#eq").innerHTML = `${a} ${cpu.ram[9] ? "×" : "+"} ${b} = <b>${r}</b>`;
+    $("#state").textContent = `Fertig nach ${cpu.steps.toLocaleString("de-DE")} Takten. Die KI wurde ${cpu.asks}-mal gefragt, gerechnet hat der Prozessor.`;
+  }
+}
+function stop() { cancelAnimationFrame(timer); timer = 0; }
+$("#go").onclick = () => {
+  stop(); if (!load()) return; show(); $("#state").textContent = "Läuft.";
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { cpu.run(); show(); return; }
+  let acc = 0;
+  const tick = () => {
+    const sp = +$("#speed").value, per = sp === 0 ? 0.05 : Math.pow(2, sp - 3);   // instructions per frame
+    acc += per; while (acc >= 1 && !cpu.halted) { cpu.step(); acc -= 1; if (cpu.lastLoad === 25) { acc = 0; break; } }
+    show(); if (!cpu.halted) timer = requestAnimationFrame(tick);
+  };
+  timer = requestAnimationFrame(tick);
+};
+$("#now").onclick = () => { stop(); if (!load()) return; cpu.run(); show(); };
+if (/#run/.test(location.hash)) { if (/mal/.test(location.hash)) $("#op1").click(); load(); cpu.run(); show(); }
+
+</script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Röntgenblick · Nand2Net</title>
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t:240ms;--t-slow:520ms;--stagger:45ms}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Seite */
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3);padding:var(--s5) var(--s4) var(--s3);max-width:1280px;margin:0 auto}
+.logo b{color:var(--brand-ink)}
+a.back{color:var(--brand-ink);text-decoration:none;font-size:var(--fs-sm)}
+a.back:hover{text-decoration:underline}
+main{max-width:1280px;margin:0 auto;padding:0 var(--s4) var(--s7);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+.lead{max-width:70ch;color:var(--text-2);margin:var(--s1) 0 var(--s3)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+button{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+button.active{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+#stage{position:relative;border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;background:var(--surface);min-width:0}
+#view{display:block;width:100%;height:62vh;min-height:420px;touch-action:none;cursor:grab}
+#view.drag{cursor:grabbing}
+.legend{position:absolute;left:var(--s3);bottom:var(--s3);display:flex;gap:var(--s3);flex-wrap:wrap;font-size:var(--fs-xs);color:var(--text-2);background:color-mix(in srgb,var(--surface) 85%,transparent);padding:var(--s1) var(--s2);border-radius:var(--r-sm)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+@media(min-width:900px){.cols{grid-template-columns:260px 180px minmax(0,1fr)}}
+#pad{width:240px;max-width:100%;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair;margin-top:var(--s2)}
+#pix{width:156px;height:156px;image-rendering:pixelated;border:1px solid var(--border);border-radius:var(--r-sm);margin-top:var(--s2);background:var(--surface-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s4);min-width:0}
+.big{font:650 56px/1 var(--mono);color:var(--brand-ink)}
+.info{font-size:var(--fs-sm);color:var(--text-2);line-height:1.6}
+.info b{color:var(--text)}
+.card .label{display:block}
+.cols>*{min-width:0}
+
+</style>
+</head>
+<body>
+<header class="rein">
+  <h1 class="logo"><b>Nand2Net</b> Röntgenblick</h1>
+  <span class="chip ok">alle Gatter live</span>
+  <a class="back" href="labor.html">zurück zum Labor</a> · <a class="back" href="einfach.html">einfach erklärt</a> · <a class="back" href="training.html">Training</a> · <a class="back" href="detektiv.html">Detektiv</a>
+</header>
+<main>
+  <section class="rein" style="--i:1">
+    <p class="lead">Jeder Punkt ist ein NAND-Gatter, von links (Bild) nach rechts (Antwort). Klicke ein Gatter: Die Linien zeigen alles, was es beeinflusst hat, bis zurück zu den Pixeln. Mausrad zoomt, ziehen verschiebt.</p>
+    <div class="row" style="margin-bottom:var(--s2)">
+      <button id="b-win" class="active">Gewinner verfolgen</button>
+      <button id="b-wave">Signalwelle abspielen</button>
+      <button id="b-learned">Nur Gelerntes hervorheben</button>
+      <button id="b-reset">Ansicht zurücksetzen</button>
+    </div>
+    <div id="stage">
+      <canvas id="view" aria-label="Alle Gatter der Schaltung"></canvas>
+      <div class="legend"><span><i style="background:var(--brand)"></i>gelernt, an</span><span><i style="background:var(--text-2)"></i>Zählschaltung, an</span><span><i style="background:var(--border-strong)"></i>aus</span></div>
+    </div>
+  </section>
+  <section class="cols">
+    <div class="card"><span class="label">Zeichne eine Ziffer</span><canvas id="pad" width="240" height="240" aria-label="Zeichenfläche"></canvas>
+      <div class="row" style="margin-top:var(--s2)"><button id="clear">Löschen</button></div>
+      <div class="big" id="answer" style="margin-top:var(--s3)">–</div></div>
+    <div class="card"><span class="label">Pixel im Einfluss</span><canvas id="pix" width="12" height="12" aria-label="Welche Pixel das gewählte Gatter beeinflussen"></canvas>
+      <p class="info" style="margin-top:var(--s2)">Gefüllt: Pixel, die auf das gewählte Gatter wirken.</p></div>
+    <div class="card"><span class="label">Gewähltes Gatter</span><div class="info" id="info">Noch keins gewählt.</div></div>
+  </section>
+</main>
+<script src="gatenet.js"></script>
+<script src="gatenet-logic.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const net = window.GATENET, first = 2 + net.inputs, N = net.a.length;
+const de = (n) => n.toLocaleString("de-DE");
+const css = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
+
+/* ---- layout: x = level (longest path from the pixels), y = position inside the level ---- */
+const lev = new Int16Array(first + N); let maxLev = 0;
+for (let i = 0; i < N; i++) { const l = 1 + Math.max(lev[net.a[i]], lev[net.b[i]]); lev[first + i] = l; if (l > maxLev) maxLev = l; }
+const cols = Array.from({ length: maxLev + 1 }, () => []);
+for (let i = 0; i < N; i++) cols[lev[first + i]].push(first + i);
+const PY = 2.4, maxCount = Math.max(...cols.map((c) => c.length));
+// dense levels get room, the thin counting chain on the right is squeezed
+const xs = [0]; for (let l = 1; l <= maxLev; l++) xs.push(xs[l - 1] + (l === 1 ? 1.5 : 0.22 + 1.25 * Math.sqrt(cols[l].length / maxCount)));
+const H = maxCount * PY;
+let PX = 1, W = 1;
+const wx = new Float32Array(first + N), wy = new Float32Array(first + N);
+function layout(aspect) {            // stretch the picture to the shape of the screen
+  PX = aspect * H / xs[maxLev]; W = xs[maxLev] * PX;
+  cols.forEach((c, l) => { const off = (maxCount - c.length) * PY / 2; c.forEach((id, k) => { wx[id] = xs[l] * PX; wy[id] = off + k * PY; }); });
+  for (let i = 0; i < net.inputs; i++) { wx[2 + i] = 0; wy[2 + i] = (i + 0.5) * (H / net.inputs); }
+}
+function levelAt(x) { // nearest level for a world x
+  let lo = 0, hi = maxLev; while (lo < hi) { const m = (lo + hi) >> 1; if (xs[m] * PX < x) lo = m + 1; else hi = m; }
+  return lo > 0 && Math.abs(xs[lo - 1] * PX - x) < Math.abs(xs[lo] * PX - x) ? lo - 1 : lo;
+}
+
+/* ---- state ---- */
+const cv = $("#view"), ctx = cv.getContext("2d");
+let view = { s: 1, x: 0, y: 0 }, fitS = 1, dpr = 1;
+let result = null, bits = null, sel = -1, follow = true, learnedOnly = false, wave = 1e9, cone = null, coneSize = 0, dirty = true;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr);
+  layout(Math.min(2.3, Math.max(0.9, (cv.clientWidth - 60) / (cv.clientHeight - 40))));
+  fitS = Math.min((cv.clientWidth - 60) / W, (cv.clientHeight - 40) / H);
+  dirty = true;
+}
+function fit() { view = { s: fitS, x: (cv.clientWidth - W * fitS) / 2, y: (cv.clientHeight - H * fitS) / 2 }; dirty = true; }
+
+function computeCone() {
+  cone = null; coneSize = 0;
+  if (sel < 0) return;
+  cone = new Uint8Array(first + N); const stack = [sel]; cone[sel] = 1;
+  while (stack.length) {
+    const id = stack.pop(); coneSize++;
+    if (id < first) continue;
+    for (const nb of [net.a[id - first], net.b[id - first]]) if (nb >= 2 && !cone[nb]) { cone[nb] = 1; stack.push(nb); }
+  }
+}
+
+function draw() {
+  dirty = false;
+  const S = view.s, TX = view.x, TY = view.y, w = cv.clientWidth, h = cv.clientHeight;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const on1 = css("--brand"), on2 = css("--text-2"), off = css("--border-strong");
+  const sz = Math.max(1.5, 3.4 * S), vals = result ? result.values : null;
+  const dimmed = (id) => (cone && !cone[id]) || (learnedOnly && id >= first + net.learned);
+  // wires of the selected gate's cone
+  if (cone) {
+    ctx.beginPath();
+    for (let id = first; id < first + N; id++) if (cone[id]) {
+      const x = wx[id] * S + TX, y = wy[id] * S + TY;
+      for (const nb of [net.a[id - first], net.b[id - first]]) { if (nb < 2) continue; ctx.moveTo(wx[nb] * S + TX, wy[nb] * S + TY); ctx.lineTo(x, y); }
+    }
+    ctx.strokeStyle = on1; ctx.globalAlpha = Math.min(0.5, 0.025 + 600 / coneSize * 0.03 + S * 0.05); ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  let last = "", lastA = -1;
+  const paint = (color, alpha) => { if (color !== last) { ctx.fillStyle = color; last = color; } if (alpha !== lastA) { ctx.globalAlpha = alpha; lastA = alpha; } };
+  for (let id = 2; id < first + N; id++) {
+    if (lev[id] > wave) continue;
+    const x = wx[id] * S + TX, y = wy[id] * S + TY;
+    if (x < -4 || x > w + 4 || y < -4 || y > h + 4) continue;
+    const on = vals ? vals[id] : 0, learned = id < first + net.learned;
+    paint(on ? (learned || id < first ? on1 : on2) : off, dimmed(id) ? 0.12 : (on ? 1 : 0.55));
+    const q = id < first ? sz * 1.7 : sz;
+    ctx.fillRect(x - q / 2, y - q / 2, q, q * 0.7 + 0.3);
+  }
+  ctx.globalAlpha = 1;
+  if (sel >= 0) { ctx.strokeStyle = css("--text"); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(wx[sel] * S + TX, wy[sel] * S + TY, Math.max(6, sz * 2.2), 0, 7); ctx.stroke(); }
+  if (wave < maxLev) { const x = xs[Math.min(maxLev, Math.floor(wave))] * PX * S + TX; ctx.fillStyle = on1; ctx.globalAlpha = 0.5; ctx.fillRect(x, 0, 2, h); ctx.globalAlpha = 1; }
+  // axis hints
+  ctx.fillStyle = css("--text-3"); ctx.font = "12px " + css("--font");
+  ctx.fillText("Pixel", Math.max(6, TX - 12), Math.max(14, TY - 6));
+  ctx.fillText("Antwort", Math.min(w - 52, W * S + TX - 52), Math.max(14, TY - 6));
+}
+(function loop() { if (dirty) draw(); requestAnimationFrame(loop); })();
+
+/* ---- picking ---- */
+function hit(px, py) {
+  const x = (px - view.x) / view.s, y = (py - view.y) / view.s, tol = Math.max(PX * 0.3, 6 / view.s);
+  const l = levelAt(x);
+  if (Math.abs(x - xs[l] * PX) > tol) return -1;
+  if (l === 0) { const k = Math.round(y / (H / net.inputs) - 0.5); return k >= 0 && k < net.inputs && Math.abs(y - wy[2 + k]) < Math.max(PY, 6 / view.s) ? 2 + k : -1; }
+  const c = cols[l], off = (maxCount - c.length) * PY / 2, k = Math.round((y - off) / PY);
+  return k >= 0 && k < c.length && Math.abs(y - wy[c[k]]) < Math.max(PY, 6 / view.s) ? c[k] : -1;
+}
+function describe(id) {
+  if (id < 0) return "Noch keins gewählt.";
+  const v = result ? result.values[id] : 0;
+  if (id < first) return `<b>Pixel ${id - 2}</b> (Zeile ${Math.floor((id - 2) / 12) + 1}, Spalte ${(id - 2) % 12 + 1}) · Wert <b>${v}</b>`;
+  const kind = id < first + net.learned ? "gelernter Teil" : "Zählschaltung";
+  const a = net.a[id - first], b = net.b[id - first], name = (n) => (n < 2 ? `Konstante ${n}` : n < first ? `Pixel ${n - 2}` : `Gatter ${n - first + 1}`);
+  return `<b>Gatter ${de(id - first + 1)}</b> von ${de(N)} · ${kind}<br>Stufe <b>${lev[id]}</b> von ${maxLev} · Wert <b>${v}</b><br>Eingänge: ${name(a)} (${result ? result.values[a] : 0}) und ${name(b)} (${result ? result.values[b] : 0})<br>${sel === id ? `Beeinflusst von <b>${de(coneSize)}</b> Gattern und Pixeln` : "Klicken zum Verfolgen"}`;
+}
+function drawPix() {
+  const c = $("#pix"), x = c.getContext("2d"); x.clearRect(0, 0, 12, 12);
+  for (let i = 0; i < net.inputs; i++) {
+    const inCone = cone && cone[2 + i], on = bits && bits[i];
+    if (inCone) { x.fillStyle = on ? css("--brand") : css("--border-strong"); x.fillRect(i % 12, Math.floor(i / 12), 1, 1); }
+    else if (!cone && on) { x.fillStyle = css("--text-3"); x.fillRect(i % 12, Math.floor(i / 12), 1, 1); }
+  }
+}
+function select(id, byUser) {
+  sel = id; if (byUser) { follow = false; $("#b-win").classList.remove("active"); }
+  computeCone(); $("#info").innerHTML = describe(sel); drawPix(); dirty = true;
+}
+function selectWinner() { follow = true; $("#b-win").classList.add("active"); if (result) select(net.winner[result.winner], false); }
+
+/* ---- pan, zoom ---- */
+let drag = null;
+cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+cv.addEventListener("pointermove", (e) => {
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; cv.classList.add("drag"); }
+    if (drag.moved) { view.x = drag.vx + dx; view.y = drag.vy + dy; dirty = true; }
+  } else { const r = cv.getBoundingClientRect(), id = hit(e.clientX - r.left, e.clientY - r.top); if (sel < 0 || id >= 0) $("#info").innerHTML = id >= 0 ? describe(id) : describe(sel); }
+});
+cv.addEventListener("pointerup", (e) => {
+  if (drag && !drag.moved) { const r = cv.getBoundingClientRect(), id = hit(e.clientX - r.left, e.clientY - r.top); if (id >= 0) select(id, true); }
+  drag = null; cv.classList.remove("drag");
+});
+cv.addEventListener("wheel", (e) => {
+  e.preventDefault(); const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const f = Math.exp(-e.deltaY * 0.0015), s = Math.min(16, Math.max(fitS * 0.9, view.s * f)), k = s / view.s;
+  view.x = px - (px - view.x) * k; view.y = py - (py - view.y) * k; view.s = s; dirty = true;
+}, { passive: false });
+
+/* ---- buttons ---- */
+$("#b-win").onclick = selectWinner;
+$("#b-reset").onclick = fit;
+$("#b-learned").onclick = (e) => { learnedOnly = !learnedOnly; e.target.classList.toggle("active", learnedOnly); dirty = true; };
+let waveTimer = 0;
+$("#b-wave").onclick = () => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  cancelAnimationFrame(waveTimer); const t0 = performance.now(); wave = 0;
+  const step = (now) => { wave = ((now - t0) / 5000) * (maxLev + 2); dirty = true; if (wave < maxLev + 1) waveTimer = requestAnimationFrame(step); else wave = 1e9; };
+  waveTimer = requestAnimationFrame(step);
+};
+
+/* ---- drawing pad ---- */
+const pad = $("#pad"), pctx = pad.getContext("2d", { willReadFrequently: true });
+pctx.lineCap = pctx.lineJoin = "round"; pctx.lineWidth = 20;
+let pEmpty = true, pDraw = false, pLast = null;
+function recompute() {
+  const img = pctx.getImageData(0, 0, pad.width, pad.height).data, gray = new Float32Array(pad.width * pad.height);
+  for (let i = 0; i < gray.length; i++) gray[i] = img[i * 4 + 3];
+  bits = pEmpty ? null : normalise(gray, pad.width, pad.height);
+  result = bits ? runCircuit(net, bits) : null;
+  $("#answer").textContent = result ? result.winner : "–";
+  if (result && follow) selectWinner(); else { computeCone(); drawPix(); }
+  dirty = true;
+}
+const ppos = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+const pstroke = (pts) => { pctx.strokeStyle = css("--text"); pctx.beginPath(); pctx.moveTo(...pts[0]); pts.slice(1).forEach((p) => pctx.lineTo(...p)); if (pts.length === 1) pctx.lineTo(pts[0][0] + 0.1, pts[0][1]); pctx.stroke(); pEmpty = false; };
+let example = true;
+pad.addEventListener("pointerdown", (e) => { if (example) { pctx.clearRect(0, 0, 240, 240); example = false; } pDraw = true; pLast = ppos(e); pad.setPointerCapture(e.pointerId); pstroke([pLast]); });
+pad.addEventListener("pointermove", (e) => { if (!pDraw) return; const p = ppos(e); pstroke([pLast, p]); pLast = p; });
+const pend = () => { if (pDraw) { pDraw = false; recompute(); } };
+pad.addEventListener("pointerup", pend); pad.addEventListener("pointercancel", pend);
+$("#clear").onclick = () => { pctx.clearRect(0, 0, 240, 240); pEmpty = true; example = false; recompute(); };
+
+/* ---- start ---- */
+addEventListener("resize", () => { resize(); fit(); });
+resize(); fit();
+pstroke([[70, 60], [170, 60], [110, 190]]);
+recompute();
+const m = /#g=(\d+)/.exec(location.hash); if (m) select(first + (+m[1]) - 1, true);
+const z = /#zoom=([\d.]+),([\d.]+),([\d.]+)/.exec(location.hash); if (z) { view = { s: fitS * +z[1], x: +z[2], y: +z[3] }; dirty = true; }
+
+</script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Einfach erklärt · Nand2Net</title>
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t:240ms;--t-slow:520ms;--stagger:45ms}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Seite */
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3);padding:var(--s5) var(--s4) var(--s3);max-width:1000px;margin:0 auto}
+.logo b{color:var(--brand-ink)}
+a.back{color:var(--brand-ink);text-decoration:none;font-size:var(--fs-sm)}
+a.back:hover{text-decoration:underline}
+main{max-width:1000px;margin:0 auto;padding:0 var(--s4) var(--s7);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+.step{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.step .num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--brand-soft);color:var(--brand-ink);font-weight:700;margin-right:var(--s2)}
+.step h2{display:flex;align-items:center;margin-bottom:var(--s2)}
+.step p{max-width:62ch;color:var(--text-2);margin:var(--s1) 0 var(--s3)}
+.arrow{text-align:center;color:var(--text-3);font-size:22px;line-height:1;margin:calc(-1 * var(--s3)) 0}
+.row{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:flex-start}
+button{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+#pad{width:240px;max-width:100%;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair}
+.grid12{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;width:228px;max-width:100%}
+.grid12 i{aspect-ratio:1;border-radius:2px;background:var(--surface-2);border:1px solid var(--border)}
+.grid12 i.ink{background:var(--text);border-color:var(--text)}
+.grid12.small{width:132px;gap:1px}
+.grid12 i.pa{outline:3px solid var(--run);outline-offset:-1px;z-index:1}
+.grid12 i.pb{outline:3px solid var(--warn);outline-offset:-1px;z-index:1}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--s3)}
+.gcard{border:1px solid var(--border);border-radius:var(--r);padding:var(--s3);background:var(--surface-2);display:grid;gap:var(--s2);justify-items:start;min-width:0}
+.gcard .q{font-size:var(--fs-sm);color:var(--text)}
+.gcard .q b.a{color:var(--run)} .gcard .q b.b{color:var(--warn)}
+.bubble{display:inline-flex;align-items:center;gap:var(--s2);font:650 var(--fs-md) var(--mono);padding:2px 12px;border-radius:99px;background:var(--idle-bg);color:var(--text-2);transition:background-color var(--t) var(--ease-out),color var(--t) var(--ease-out)}
+.bubble.on{background:var(--brand-soft);color:var(--brand-ink)}
+.bar{display:grid;grid-template-columns:1.4em minmax(0,1fr) 3em;gap:var(--s2);align-items:center;font:var(--fs-sm) var(--mono);color:var(--text-2);margin:3px 0}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--border-strong);transform-origin:left;transition:transform var(--t) var(--ease-out),background-color var(--t) var(--ease-out)}
+.bar.win{color:var(--text);font-weight:600}.bar.win i{background:var(--brand)}
+.bar span:last-child{text-align:right}
+.big{font:650 96px/1 var(--mono);color:var(--brand-ink)}
+.nand{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap}
+.tog{width:44px;height:44px;border-radius:50%;font:650 var(--fs-md) var(--mono);padding:0}
+.tog.on{background:var(--brand);border-color:var(--brand);color:#fff}
+</style>
+</head>
+<body>
+<header class="rein">
+  <h1 class="logo"><b>Nand2Net</b> einfach erklärt</h1>
+  <span class="chip ok">läuft lokal</span>
+  <a class="back" href="labor.html">zurück zum Labor</a> · <a class="back" href="roentgen.html">Röntgenblick (alles)</a> · <a class="back" href="training.html">Training</a> · <a class="back" href="detektiv.html">Detektiv</a>
+</header>
+<main>
+  <section class="step rein" style="--i:1">
+    <h2><span class="num">1</span>Du zeichnest eine Ziffer</h2>
+    <p>Male eine Zahl von 0 bis 9 in das Feld. Alles Weitere passiert sofort darunter.</p>
+    <div class="row"><canvas id="pad" width="240" height="240" aria-label="Zeichenfläche"></canvas><button id="clear">Löschen</button></div>
+  </section>
+  <div class="arrow">↓</div>
+  <section class="step rein" style="--i:2">
+    <h2><span class="num">2</span>Das Bild wird zu 144 Punkten</h2>
+    <p>Die Schaltung sieht dein Bild nur als Raster aus 12 mal 12 Kästchen. Jedes Kästchen ist entweder an (schwarz) oder aus (leer). Mehr bekommt sie nicht zu sehen.</p>
+    <div class="grid12" id="grid" role="img" aria-label="Die Ziffer als 12 mal 12 Raster"></div>
+  </section>
+  <div class="arrow">↓</div>
+  <section class="step rein" style="--i:3">
+    <h2><span class="num">3</span>Kleine Gatter stellen Ja-Nein-Fragen</h2>
+    <p>Das ist die erste Schicht der KI: 2.000 Gatter. Jedes schaut auf zwei Kästchen nebeneinander, A (blau) und B (orange), und stellt eine Frage. Welche Frage es stellt, hat es beim Training selbst gelernt. Hier sind sechs davon.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+  <div class="arrow">↓</div>
+  <section class="step rein" style="--i:4">
+    <h2><span class="num">4</span>Viele Schichten später: Die Gruppen zählen ihre Stimmen</h2>
+    <p>Die Antworten laufen durch vier weitere Schichten. Am Ende gehört zu jeder Ziffer eine Gruppe von 100 Gattern. Jedes Gatter in der Gruppe, das „ja, das ist meine Ziffer“ sagt, gibt eine Stimme. Die längsten Balken zeigen, was die Schaltung für wahrscheinlich hält.</p>
+    <div id="bars"></div>
+  </section>
+  <div class="arrow">↓</div>
+  <section class="step rein" style="--i:5">
+    <h2><span class="num">5</span>Die Antwort</h2>
+    <p>Die Gruppe mit den meisten Stimmen gewinnt. Dafür hat die Schaltung am Ende einen kleinen Vergleichsbaustein, der nur aus NAND-Gattern besteht.</p>
+    <div class="big" id="answer">–</div>
+  </section>
+  <section class="step rein" style="--i:6">
+    <h2>Und woraus besteht das alles?</h2>
+    <p>Aus einem einzigen Bausteintyp, dem NAND-Gatter. Es gibt <b id="total"></b> davon. Ein NAND sagt nur: „Aus, wenn beide Eingänge an sind, sonst an.“ Probier es aus:</p>
+    <div class="nand"><button class="tog" id="na" aria-label="Eingang A">0</button><button class="tog" id="nb" aria-label="Eingang B">0</button><span style="font-size:22px">→ NAND →</span><span class="bubble" id="nout">1</span></div>
+    <p style="margin-top:var(--s3)">Aus diesem einen Baustein sind dein Prozessor, dein Speicher und diese KI gebaut. Wie das Ganze von innen aussieht, zeigt der <a class="back" href="roentgen.html">Röntgenblick</a>.</p>
+  </section>
+</main>
+<script src="gatenet.js"></script>
+<script src="gatenet-logic.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const net = window.GATENET, css = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
+const de = (n) => n.toLocaleString("de-DE");
+$("#total").textContent = de(net.a.length) + " Stück";
+
+// what a gate asks, in words (A and B are the two squares it looks at)
+const FRAGE = ["Immer „nein“", "Sind A und B beide an?", "Ist A an und B aus?", "Ist A an?", "Ist A aus und B an?", "Ist B an?", "Ist genau eins von beiden an?",
+  "Ist mindestens eins von beiden an?", "Sind beide aus?", "Sind beide gleich?", "Ist B aus?", "Ist A an oder B aus?", "Ist A aus?", "Ist A aus oder B an?", "Sind nicht beide an?", "Immer „ja“"];
+// pick six learned gates with real two-input questions, different kinds if possible, from the first layer
+const CHOICE = (() => {
+  const want = [1, 6, 7, 8, 9, 2, 4, 14, 11, 13], picked = [], seen = new Set();
+  for (const k of want) for (let i = 0; i < net.l1.k.length && !seen.has(k); i++) if (net.l1.k[i] === k && Math.floor(net.l1.a[i] / 12) > 1 && Math.floor(net.l1.a[i] / 12) < 10 && net.l1.a[i] % 12 > 1) { picked.push(i); seen.add(k); }
+  return picked.slice(0, 6);
+})();
+
+const grid = $("#grid"); grid.innerHTML = "<i></i>".repeat(144);
+$("#cards").innerHTML = CHOICE.map((g) => `<div class="gcard"><div class="grid12 small">${"<i></i>".repeat(144)}</div><div class="q"></div><span class="bubble"></span></div>`).join("");
+$("#bars").innerHTML = Array.from({ length: 10 }, (_, k) => `<div class="bar"><span>${k}</span><i></i><span></span></div>`).join("");
+
+const pad = $("#pad"), ctx = pad.getContext("2d", { willReadFrequently: true });
+ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = 20;
+let empty = true, drawing = false, last = null, example = true;
+function show() {
+  const img = ctx.getImageData(0, 0, pad.width, pad.height).data, gray = new Float32Array(pad.width * pad.height);
+  for (let i = 0; i < gray.length; i++) gray[i] = img[i * 4 + 3];
+  const bits = empty ? null : normalise(gray, pad.width, pad.height), result = bits ? runCircuit(net, bits) : null;
+  [...grid.children].forEach((c, i) => c.classList.toggle("ink", !!(bits && bits[i])));
+  const l1 = bits ? layer1(net, bits) : null;
+  [...document.querySelectorAll(".gcard")].forEach((card, n) => {
+    const g = CHOICE[n], a = net.l1.a[g], b = net.l1.b[g], k = net.l1.k[g];
+    [...card.querySelector(".grid12").children].forEach((c, i) => { c.className = (bits && bits[i] ? "ink " : "") + (i === a ? "pa" : i === b ? "pb" : ""); });
+    card.querySelector(".q").innerHTML = `<b class="a">A</b> und <b class="b">B</b> im Blick.<br><b>${FRAGE[k]}</b>`;
+    const v = l1 ? l1[g] : 0, bub = card.querySelector(".bubble");
+    bub.textContent = l1 ? (v ? "ja = 1" : "nein = 0") : "–"; bub.classList.toggle("on", !!v);
+  });
+  [...$("#bars").children].forEach((row, k) => {
+    const c = result ? result.counts[k] : 0;
+    row.classList.toggle("win", !!result && k === result.winner);
+    row.children[1].style.transform = `scaleX(${Math.max(0.01, c / net.group)})`; row.children[2].textContent = result ? c : "";
+  });
+  $("#answer").textContent = result ? result.winner : "–";
+}
+const pos = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+const stroke = (pts) => { ctx.strokeStyle = css("--text"); ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach((p) => ctx.lineTo(...p)); if (pts.length === 1) ctx.lineTo(pts[0][0] + 0.1, pts[0][1]); ctx.stroke(); empty = false; };
+pad.addEventListener("pointerdown", (e) => { if (example) { ctx.clearRect(0, 0, 240, 240); example = false; } drawing = true; last = pos(e); pad.setPointerCapture(e.pointerId); stroke([last]); });
+pad.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pos(e); stroke([last, p]); last = p; show(); });
+const end = () => { if (drawing) { drawing = false; show(); } };
+pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
+$("#clear").onclick = () => { ctx.clearRect(0, 0, 240, 240); empty = true; example = false; show(); };
+
+let na = 0, nb = 0;
+const nand = () => { $("#na").textContent = na; $("#nb").textContent = nb; $("#na").classList.toggle("on", !!na); $("#nb").classList.toggle("on", !!nb); const o = na && nb ? 0 : 1; $("#nout").textContent = o; $("#nout").classList.toggle("on", !!o); };
+$("#na").onclick = () => { na ^= 1; nand(); }; $("#nb").onclick = () => { nb ^= 1; nand(); };
+nand(); stroke([[70, 60], [170, 60], [110, 190]]); show();
+
+</script>
+</body>
+</html>

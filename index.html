@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chip live · Nand2Net</title>
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t:240ms;--t-slow:520ms;--stagger:45ms}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Seite */
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3);padding:var(--s5) var(--s4) var(--s3);max-width:1280px;margin:0 auto}
+.logo b{color:var(--brand-ink)}
+a.back{color:var(--brand-ink);text-decoration:none;font-size:var(--fs-sm)}
+main{max-width:1280px;margin:0 auto;padding:0 var(--s4) var(--s7);display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--s4)}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{background:#07080b;border-radius:var(--r-lg);padding:var(--s5) var(--s4);overflow:hidden;perspective:1400px;min-width:0;position:relative}
+.die{position:relative;transform-origin:50% 55%;transition:transform var(--t-slow) var(--ease-out);margin:0 auto}
+.die canvas{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated}
+.die.flat{transform:none}
+.controls{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-bottom:var(--s3)}
+select,button{font:inherit;font-size:var(--fs-sm);padding:6px 10px;border-radius:var(--r-sm);border:1px solid var(--border-strong);background:var(--surface);color:var(--text)}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+label.sm{font-size:var(--fs-sm);color:var(--text-2);display:flex;gap:6px;align-items:center}
+.side .card{padding:var(--s4);margin-bottom:var(--s3)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:var(--fs-sm)}
+.kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:var(--fs-sm)}
+.bars div{display:grid;grid-template-columns:90px 1fr 48px;gap:8px;align-items:center;font-size:var(--fs-sm);margin:4px 0}
+.bars i{display:block;height:8px;border-radius:4px;background:var(--brand);transition:width 120ms linear}
+.bars span{text-align:right;font-variant-numeric:tabular-nums;color:var(--text-2)}
+.legend{display:flex;gap:var(--s3);flex-wrap:wrap;font-size:var(--fs-xs);color:#a9b1be;margin-top:var(--s2)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.hint{font-size:var(--fs-xs);color:#7d8696;position:absolute;right:var(--s4);bottom:var(--s2)}
+.blocklabel{position:absolute;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.55);pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<header><span class="logo">Nand<b>2</b>Net</span><h1>Chip live</h1><span class="mute">Der ganze Computer als eine Schaltung, jedes Gatter rechnet hier im Browser</span><a class="back" href="labor.html">zurück zur Übersicht</a></header>
+<main>
+<section>
+  <div class="controls">
+    <select id="prog" aria-label="Programm"></select>
+    <select id="digit" aria-label="Bild für die KI"></select>
+    <button id="play" class="primary">Start</button>
+    <button id="step">1 Takt</button>
+    <button id="reset">Neu</button>
+    <label class="sm">Tempo <select id="speed"><option value="2">2 Takte/s</option><option value="10" selected>10 Takte/s</option><option value="60">60 Takte/s</option><option value="400">400 Takte/s</option><option value="3000">so schnell es geht</option></select></label>
+    <label class="sm"><input type="checkbox" id="tilt" checked> 3D</label>
+  </div>
+  <div class="stage" id="stage">
+    <div class="die" id="die"><canvas id="bg"></canvas><canvas id="fg"></canvas></div>
+
+    <div class="hint" id="hint">ziehen zum Drehen</div>
+  </div>
+    <div class="legend" style="color:var(--text-2)">
+      <span style="--c:#2a3346">Gatter mit 0</span><span style="--c:#6b9bff">Gatter mit 1</span><span style="--c:#fff">schaltet gerade um</span><span style="--c:#2dd4bf">Flipflop mit 1</span><span style="--c:#17403d">Flipflop mit 0</span>
+    </div>
+</section>
+<aside class="side">
+  <div class="card"><h2 style="margin-bottom:8px">Jetzt</h2>
+    <div class="kv"><span>Takt</span><b id="k-tick">0</b><span>Programmzähler</span><b id="k-pc">0</b><span>Befehl</span><b class="mono" id="k-ins">–</b>
+    <span>KI-Pipeline</span><b id="k-busy">–</b><span>Gatter umgeschaltet</span><b id="k-tog">0</b><span>Simulation</span><b id="k-rate">–</b></div>
+  </div>
+  <div class="card"><h2 style="margin-bottom:8px">Umschaltungen pro Teil</h2><div class="bars" id="bars"></div></div>
+  <div class="card"><h2 style="margin-bottom:8px">Register</h2><div class="kv mono" id="regs"></div></div>
+  <div class="card"><h2 style="margin-bottom:8px">Ergebnis im Speicher</h2><div class="mono" id="out" style="font-size:var(--fs-sm);line-height:1.7"></div>
+  <p class="mute" style="font-size:var(--fs-xs);margin-top:8px" id="note"></p></div>
+</aside>
+</main>
+<script src="chipdata.js"></script>
+<script src="chipsim.js"></script>
+<script>
+const C = window.CHIP, sim = new ChipSim(C), fmt = new Intl.NumberFormat("de-DE");
+const NOTES = {
+  "sensitivity.n2": "Kippt jedes Pixel des Bildes einzeln, fragt jedes Mal die KI (mem[25]) und zählt, welche Pixel die Antwort ändern. mem[32] ist die Antwort zum Original.",
+  "calculator.n2": "Liest zwei handgeschriebene Ziffern (Bild 1 in mem[16..24], Bild 2 in mem[0..8]) über die KI und rechnet sie zusammen. Ergebnis in mem[10] bis mem[12].",
+  "primes.n2": "Sucht Primzahlen und schreibt sie ab mem[32].", "factorial.n2": "1! bis 7! mit dem MUL-Befehl, Ergebnisse ab mem[1].",
+  "sort.n2": "Sortiert Zahlen im Speicher.", "squares_mul.n2": "Quadratzahlen mit MUL.", "gcd.n2": "Größter gemeinsamer Teiler.", "fibonacci.asm": "Fibonacci-Zahlen."};
+const BLOCKN = ["KI", "Speicher", "Multiplizierer", "Prozessorkern"];
+// ---------- layout ----------
+const die = document.getElementById("die"), bg = document.getElementById("bg"), fg = document.getElementById("fg");
+const CW = 1040, scale = CW / C.W, CH = Math.round(C.H * scale), CELL = 4;
+for (const c of [bg, fg]) { c.width = CW; c.height = CH; }
+function sizeDie() { const w = Math.min(CW, die.parentElement.clientWidth - 32); die.style.width = w + "px"; die.style.height = (w * CH / CW) + "px"; placeLabels(w / CW); }
+const isFF = new Uint8Array(C.first + C.a.length); for (const n of C.ff) isFF[n] = 1;
+const blockOf = new Int8Array(C.first + C.a.length).fill(-1); C.block.forEach((b, g) => blockOf[C.first + g] = b);
+const NODES = Int32Array.from(C.nodes), PX = new Int32Array(NODES.length), PY = new Int32Array(NODES.length);
+NODES.forEach((n, i) => { PX[i] = Math.min(CW - CELL, Math.max(0, Math.round(C.x[i] * scale - CELL / 2))); PY[i] = Math.min(CH - CELL, Math.max(0, Math.round(C.y[i] * scale - CELL / 2))); });
+// static background: die, blocks, power rings
+(function drawBg() {
+  const g = bg.getContext("2d");
+  g.fillStyle = "#0c0e13"; g.fillRect(0, 0, CW, CH);
+  g.strokeStyle = "#8a5a3c"; g.lineWidth = 2;
+  for (const [k, [x, y, w, h]] of Object.entries(C.blocks)) { g.fillStyle = "#101219"; g.fillRect(x * scale + 3, y * scale + 3, w * scale - 6, h * scale - 6); g.strokeRect(x * scale + 3, y * scale + 3, w * scale - 6, h * scale - 6); }
+})();
+const LABELS = {AI: "KI-Koprozessor · " + fmt.format(C.parts["AI coprocessor"]) + " Gatter · 5 Stufen", RAM: "Speicher 64 × 16", MUL: "Multiplizierer", CPU: "Prozessorkern"};
+const labelEls = Object.entries(C.blocks).map(([k, b]) => { const e = document.createElement("div"); e.className = "blocklabel"; e.textContent = LABELS[k]; die.appendChild(e); return [e, b, k]; });
+function placeLabels(f) {
+  for (const [e, [x, y, w, h], k] of labelEls) {
+    e.style.left = (x * scale + 10) * f + "px"; e.style.top = ((y + h) * scale - 22) * f + "px";
+    e.style.fontSize = Math.max(8, 11 * f) + "px"; e.style.maxWidth = (w * scale - 16) * f + "px"; e.style.overflow = "hidden"; e.style.textOverflow = "ellipsis";
+  }
+}
+// ---------- drawing ----------
+const fctx = fg.getContext("2d"), img = fctx.createImageData(CW, CH), buf = img.data;
+const flash = new Float32Array(C.first + C.a.length);
+function paint() {
+  const v = sim.v;
+  for (let i = 0; i < NODES.length; i++) {
+    const n = NODES[i], on = v[n], f = Math.min(1, flash[n]);
+    let r, gg, b;
+    if (isFF[n]) { r = on ? 45 : 23; gg = on ? 212 : 64; b = on ? 191 : 61; }
+    else { r = on ? 107 : 42; gg = on ? 155 : 51; b = on ? 255 : 70; }
+    r += (255 - r) * f; gg += (255 - gg) * f; b += (255 - b) * f;
+    let o = (PY[i] * CW + PX[i]) * 4;
+    for (let yy = 0; yy < CELL - 1; yy++, o += CW * 4)
+      for (let xx = 0; xx < CELL - 1; xx++) { const p = o + xx * 4; buf[p] = r; buf[p + 1] = gg; buf[p + 2] = b; buf[p + 3] = 255; }
+  }
+  fctx.putImageData(img, 0, 0);
+}
+// ---------- controls ----------
+const progSel = document.getElementById("prog"), digitSel = document.getElementById("digit");
+for (const name of Object.keys(C.programs)) progSel.add(new Option(name, name));
+C.digits.forEach((d, i) => digitSel.add(new Option("Bild: Ziffer " + d.label + " (Test-Nr. " + d.index + ")", i)));
+let playing = false, last = 0, acc = 0, rateTicks = 0, rateT = performance.now();
+function memoryFor(name) {
+  const d = C.digits[+digitSel.value].bits;
+  if (name === "sensitivity.n2") return ChipSim.picture(d, 16);
+  if (name === "calculator.n2") { const m = Object.assign(ChipSim.picture(d, 16), ChipSim.picture(C.digits[(+digitSel.value + 1) % C.digits.length].bits, 0)); m[9] = 0; return m; }
+  return {};
+}
+function reset() {
+  const name = progSel.value;
+  sim.reset(C.programs[name].words, memoryFor(name)); flash.fill(0);
+  digitSel.disabled = !C.programs[name].uses_ai;
+  document.getElementById("note").textContent = NOTES[name] || "";
+  sim.step(); flash.fill(0); paint(); panel(0, [0, 0, 0, 0]);
+}
+function tickN(n) {
+  const tog = [0, 0, 0, 0]; let total = 0;
+  for (let t = 0; t < n && !sim.halted(); t++) {
+    for (let i = 0; i < flash.length; i++) flash[i] *= 0.55;
+    sim.step();
+    const v = sim.v, p = sim.prev, first = C.first;
+    for (let i = first; i < v.length; i++) if (v[i] !== p[i]) { flash[i] += 1; tog[blockOf[i]]++; total++; }
+    for (const i of C.ff) if (v[i] !== p[i]) flash[i] += 1;
+  }
+  return [total, tog];
+}
+function panel(total, tog) {
+  const pc = sim.pc(), lst = C.programs[progSel.value].listing;
+  document.getElementById("k-tick").textContent = fmt.format(sim.ticks);
+  document.getElementById("k-pc").textContent = pc;
+  document.getElementById("k-ins").textContent = sim.halted() ? "HALT, fertig" : (lst[pc] || "–");
+  const busy = sim.busy();
+  document.getElementById("k-busy").textContent = busy ? "rechnet noch " + busy + " Takt" + (busy > 1 ? "e" : "") : "bereit";
+  document.getElementById("k-tog").textContent = fmt.format(total);
+  document.getElementById("regs").innerHTML = [0, 1, 2, 3].map(i => `<span>r${i}</span><b>${sim.reg(i)}</b>`).join("");
+  const m = i => sim.mem(i);
+  const name = progSel.value;
+  let out;
+  if (name === "sensitivity.n2") out = `KI sagt zum Original: <b>${m(32)}</b><br>Pixel, die die Antwort ändern: <b>${m(33)}</b>`;
+  else if (name === "calculator.n2") out = `mem[10..12]: <b>${m(10)}, ${m(11)}, ${m(12)}</b>`;
+  else if (name === "factorial.n2") out = [1, 2, 3, 4, 5, 6, 7].map(i => `${i}! = ${m(i)}`).join("<br>");
+  else out = [...Array(8).keys()].map(i => `mem[${32 + i}] = ${m(32 + i)}`).join("<br>");
+  document.getElementById("out").innerHTML = out;
+  const mx = Math.max(1, ...tog);
+  document.getElementById("bars").innerHTML = BLOCKN.map((n, i) => `<div>${n}<i style="width:${100 * tog[i] / mx}%"></i><span>${fmt.format(tog[i])}</span></div>`).join("");
+}
+function loop(t) {
+  if (!playing) return;
+  const sp = +document.getElementById("speed").value;
+  acc += Math.min(0.25, (t - (last || t)) / 1000) * sp; last = t;
+  const n = Math.floor(acc);
+  if (n > 0) {
+    acc -= n; const [total, tog] = tickN(Math.min(n, 3000)); rateTicks += n;
+    paint(); panel(total, tog);
+    if (sim.halted()) { setPlay(false); }
+  }
+  if (t - rateT > 1000) { document.getElementById("k-rate").textContent = fmt.format(Math.round(rateTicks * 1000 / (t - rateT))) + " Takte/s"; rateTicks = 0; rateT = t; }
+  requestAnimationFrame(loop);
+}
+function setPlay(on) { playing = on; document.getElementById("play").textContent = on ? "Pause" : (sim.halted() ? "Fertig" : "Start"); if (on) { last = 0; requestAnimationFrame(loop); } }
+document.getElementById("play").onclick = () => { if (sim.halted()) reset(); setPlay(!playing); };
+document.getElementById("step").onclick = () => { setPlay(false); const [t, g] = tickN(1); paint(); panel(t, g); };
+document.getElementById("reset").onclick = () => { setPlay(false); reset(); };
+progSel.onchange = digitSel.onchange = () => { setPlay(false); reset(); };
+// ---------- 3D tilt, drag to rotate ----------
+let rx = 38, rz = -10;
+const tilt = document.getElementById("tilt");
+function applyTilt() { die.style.transform = tilt.checked ? `rotateX(${rx}deg) rotateZ(${rz}deg) scale(.86)` : "none"; document.getElementById("hint").style.display = tilt.checked ? "" : "none"; }
+tilt.onchange = applyTilt;
+let drag = null;
+die.parentElement.addEventListener("pointerdown", e => { if (tilt.checked) drag = [e.clientX, e.clientY, rx, rz]; });
+addEventListener("pointermove", e => { if (!drag) return; rz = drag[3] + (e.clientX - drag[0]) * 0.25; rx = Math.max(0, Math.min(70, drag[2] - (e.clientY - drag[1]) * 0.25)); die.style.transition = "none"; applyTilt(); });
+addEventListener("pointerup", () => { drag = null; die.style.transition = ""; });
+addEventListener("resize", sizeDie);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (reduce) { tilt.checked = false; }
+sizeDie(); applyTilt(); reset();
+if (!reduce) setPlay(true);
+</script>
+</body>
+</html>

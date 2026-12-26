@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Der Chip · Nand2Net</title>
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t:240ms;--t-slow:520ms;--stagger:45ms}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Seite */
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3);padding:var(--s5) var(--s4) var(--s3);max-width:1100px;margin:0 auto}
+.logo b{color:var(--brand-ink)}
+a.back{color:var(--brand-ink);text-decoration:none;font-size:var(--fs-sm)}
+main{max-width:1100px;margin:0 auto;padding:0 var(--s4) var(--s7);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+figure{margin:0}
+figure img,figure video{width:100%;display:block;border-radius:var(--r);background:#000}
+figcaption{color:var(--text-2);font-size:var(--fs-sm);margin-top:var(--s2);max-width:75ch}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--s5)}
+.card h2{margin-bottom:var(--s3)}
+table{border-collapse:collapse;font-size:var(--fs-sm);width:100%}
+td,th{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:var(--brand)}
+</style>
+</head>
+<body>
+<header><span class="logo">Nand<b>2</b>Net</span><h1>Der Chip</h1><a class="back" href="index.html">Chip live im Browser</a><a class="back" href="labor.html">zurück zur Übersicht</a></header>
+<main>
+<section class="card rein" style="--i:0">
+<h2>Der ganze Computer als ein einziger Chip</h2>
+<figure><video src="render/soc_run.mp4" autoplay muted loop playsinline poster="render/soc_overview.png"></video>
+<figcaption>Jedes Bild im Video ist ein echter Takt (Takt 376 bis 495 des Programms <code>sensitivity.n2</code>). Leuchtende Leitungen führen eine 1,
+aufblitzende Gatter haben gerade umgeschaltet. Wenn das Programm ein Pixel im Speicher kippt, läuft die Welle in mehreren Takten Stufe für Stufe durch das KI-Feld links.</figcaption></figure>
+</section>
+<section class="card rein" style="--i:1">
+<h2>Woraus der Chip besteht</h2>
+<table id="parts"><tr><th>Teil</th><th class="n">NAND-Gatter</th><th style="width:45%"></th></tr></table>
+<p class="mute" style="margin-top:var(--s3)">Dazu 1.097 Flipflops: Programmzähler (8), vier Register (64), Speicher 64 × 16 (1.024) und das Halt-Bit.
+Die Bilder zeigen die neueste Version: 23.060 NAND-Gatter und 1.468 Flipflops. Die KI ist in 5 Pipeline-Stufen zerlegt
+(371 zusätzliche Flipflops, im Bild die türkisen Spalten im KI-Feld), dadurch ist der längste Weg zwischen zwei Takten nur noch 66 statt 276 Gatter lang.
+Die Tabelle oben zeigt die Teile der neuesten Version. Auf einem FPGA braucht sie 7.225 LUTs (iCE40).</p>
+</section>
+<section class="card rein" style="--i:2">
+<h2>Vier Versionen, gemessen</h2>
+<table>
+<tr><th>Version</th><th class="n">NAND-Gatter</th><th class="n">Flipflops</th><th class="n">Längster Weg</th><th class="n">Schaltvorgänge pro Takt</th></tr>
+<tr><td>Erste Version</td><td class="n">23.764</td><td class="n">1.097</td><td class="n">277</td><td class="n">327</td></tr>
+<tr><td>+ Strom sparen (Eingänge abschalten, wenn ungenutzt)</td><td class="n">24.036</td><td class="n">1.097</td><td class="n">277</td><td class="n">193</td></tr>
+<tr><td>+ KI in 5 Pipeline-Stufen</td><td class="n">24.103</td><td class="n">1.474</td><td class="n">67</td><td class="n">194</td></tr>
+<tr><td>+ robustere KI (mit Rauschen trainiert, 13.641 statt 14.684 Gatter)</td><td class="n">23.060</td><td class="n">1.468</td><td class="n">66</td><td class="n">188</td></tr>
+</table>
+<p class="mute" style="margin-top:var(--s3)">Schaltvorgänge sind das, was in einem echten Chip Strom kostet. Der längste Weg bestimmt, wie schnell der Takt sein darf.
+Auf einem FPGA (iCE40) schrumpft er von 51 auf 15 LUT-Stufen. Fragt ein Programm die KI direkt nach einer Bildänderung, wartet der Prozessor bis zu 4 Takte.</p>
+</section>
+<div class="two">
+<figure class="card rein" style="--i:2"><img src="render/soc_overview.png" alt="Der ganze Computer als Chip" loading="lazy">
+<figcaption>Grundriss: links die KI (62 % der Fläche), oben rechts der Speicher, unten Multiplizierer und Prozessorkern.</figcaption></figure>
+<figure class="card rein" style="--i:3"><img src="render/soc_detail.png" alt="Nahaufnahme des Speichers" loading="lazy">
+<figcaption>Nahaufnahme des Speichers: die türkisen Flipflops sind gespeicherte Einsen.</figcaption></figure>
+</div>
+<section class="card rein" style="--i:4">
+<h2>Der Multiplizierer allein</h2>
+<figure><video src="render/chip_wave.mp4" autoplay muted loop playsinline poster="render/chip_overview.png"></video>
+<figcaption>1.277 NAND-Gatter rechnen 13.051 × 40.735. Das Leuchten breitet sich Stufe für Stufe aus, so wie das Signal durch die Schaltung läuft.</figcaption></figure>
+</section>
+<div class="two">
+<figure class="card rein" style="--i:5"><img src="render/chip_overview.png" alt="Multiplizierer-Chip" loading="lazy"><figcaption>Gehäuse, Bonddrähte, zwei Metallebenen.</figcaption></figure>
+<figure class="card rein" style="--i:6"><img src="render/chip_macro.png" alt="Nahaufnahme Kupfer" loading="lazy"><figcaption>Nahaufnahme: Kupferleitungen über den Gatterzellen.</figcaption></figure>
+</div>
+</main>
+<script>
+const parts=[["KI-Koprozessor",14676],["Speicher schreiben",3200],["Speicher lesen",3060],["Multiplizierer",1261],["Ergebnis-Auswahl",328],["Register lesen",288],["Rechenwerk (ALU)",281],["Adress-Dekoder",254],["Register schreiben",200],["Programmzähler",123],["Befehls-Dekoder",73],["Steuerung",20]];
+const t=document.getElementById("parts"),max=parts[0][1],f=new Intl.NumberFormat("de-DE");
+for(const [n,v] of parts){const r=t.insertRow();r.insertCell().textContent=n;const c=r.insertCell();c.className="n";c.textContent=f.format(v);
+const b=r.insertCell();b.innerHTML=`<div class="bar" style="width:${Math.max(1,100*v/max)}%"></div>`}
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Training · Nand2Net</title>
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t:240ms;--t-slow:520ms;--stagger:45ms}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Seite */
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3);padding:var(--s5) var(--s4) var(--s3);max-width:1280px;margin:0 auto}
+.logo b{color:var(--brand-ink)}
+a.back{color:var(--brand-ink);text-decoration:none;font-size:var(--fs-sm)}
+a.back:hover{text-decoration:underline}
+main{max-width:1280px;margin:0 auto;padding:0 var(--s4) var(--s7);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+.lead{max-width:72ch;color:var(--text-2);margin:var(--s1) 0 var(--s3)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+button,select{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+button.active{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s4);min-width:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+canvas{display:block;max-width:100%}
+.nums{display:flex;flex-wrap:wrap;gap:var(--s5);margin:var(--s2) 0}
+.nums div{font-size:var(--fs-xs);color:var(--text-2);text-transform:uppercase;letter-spacing:.06em}
+.nums b{display:block;font:650 28px/1.1 var(--mono);color:var(--text);letter-spacing:0;text-transform:none}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--brand)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--fs-xs);color:var(--text-2);margin-top:var(--s2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+svg text{fill:var(--text-3);font:11px var(--font)}
+.info{font-size:var(--fs-sm);color:var(--text-2);line-height:1.6;max-width:62ch}
+.info b{color:var(--text)}
+#pad{width:240px;max-width:100%;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair}
+.big{font:650 56px/1 var(--mono);color:var(--brand-ink)}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2)}
+.tiles figure{margin:0;text-align:center;font-size:var(--fs-xs);color:var(--text-2)}
+.tiles canvas{width:100%;height:auto;image-rendering:pixelated;border-radius:var(--r-sm);border:1px solid var(--border)}
+</style>
+</head>
+<body>
+<header class="rein">
+  <h1 class="logo"><b>Nand2Net</b> Training zum Zuschauen</h1>
+  <span class="chip ok">echte Aufzeichnung</span>
+  <a class="back" href="labor.html">zurück zum Labor</a> · <a class="back" href="roentgen.html">Röntgenblick</a> · <a class="back" href="detektiv.html">Detektiv</a>
+</header>
+<main>
+  <p class="lead rein" style="--i:1">Am Anfang tun alle 9.000 Gatter nichts (sie reichen ein Eingangssignal durch). Dann lernen sie, 16 Arten von Gattern, bis jedes seine Rolle gefunden hat. Das hier ist eine echte Aufzeichnung: Nach jeder der 16 Runden wurde festgehalten, welches Gatter was geworden ist.</p>
+  <section class="card rein" style="--i:2">
+    <div class="row"><button id="play">Abspielen</button><input id="slider" type="range" min="0" max="16" value="16" aria-label="Trainingsrunde"><b id="ep" style="font-family:var(--mono)">Runde 16</b></div>
+    <div class="nums"><div>Handschrift richtig<b id="n-hand">–</b></div><div>Schriftarten richtig<b id="n-font">–</b></div><div>Fehler beim Üben<b id="n-loss">–</b></div><div>Schärfe β<b id="n-beta">–</b></div><div>Rolle geändert seit letzter Runde<b id="n-change">–</b></div></div>
+  </section>
+  <section class="two">
+    <div class="card rein" style="--i:3"><span class="label">Die 2.000 Gatter der ersten Schicht, nach Ort im Bild</span>
+      <p class="info" style="margin:var(--s1) 0 var(--s3)">Jedes Kästchen ist ein Gatter, gruppiert nach dem Pixel im 12 mal 12 großen Bild, auf den es schaut. Die Farbe ist seine Rolle.</p>
+      <canvas id="mosaic" aria-label="Rollen der Gatter in der ersten Schicht"></canvas><div class="legend" id="legend"></div></div>
+    <div class="card rein" style="--i:4"><span class="label">Rollen in allen fünf Schichten</span>
+      <p class="info" style="margin:var(--s1) 0 var(--s3)">Jede Zeile ist eine Schicht, die Balkenhöhe zeigt, wie viele Gatter welche Rolle haben (Wurzel-Skala, damit auch kleine Gruppen zu sehen sind).</p>
+      <svg id="hist" width="100%" viewBox="0 0 520 330" role="img" aria-label="Verteilung der Gatterrollen je Schicht"></svg></div>
+  </section>
+  <section class="card rein" style="--i:5"><span class="label">Verlauf</span>
+    <svg id="curves" width="100%" viewBox="0 0 900 260" role="img" aria-label="Trefferquote und Entscheidungsschärfe über die Runden"></svg></section>
+</main>
+<script src="gatenet.js"></script>
+<script src="training.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const T = window.TRAINING, net = window.GATENET, F = T.frames;
+const NAMES = ["immer 0", "A und B", "A, nicht B", "A durchreichen", "B, nicht A", "B durchreichen", "genau eins (XOR)", "A oder B", "keins (NOR)", "beide gleich", "nicht B", "A oder nicht B", "nicht A", "nicht A oder B", "nicht beide (NAND)", "immer 1"];
+const COLORS = NAMES.map((_, k) => k === 3 || k === 5 ? "hsl(220 8% 52%)" : k === 0 || k === 15 ? "hsl(220 10% 30%)" : `hsl(${Math.round((k * 47) % 360)} 62% 58%)`);
+const de = (n, d = 1) => n.toLocaleString("de-DE", { maximumFractionDigits: d, minimumFractionDigits: d });
+const widths = [2000, 2000, 2000, 2000, 1000];
+const frames = [{ epoch: 0, loss: null, fonts: null, hand: null, beta: 1, l1: new Array(2000).fill(3), layers: widths.map((w) => ({ hist: Object.assign(new Array(16).fill(0), { 3: w }), commit: null, settled: null })) }, ...F];
+const css = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
+
+$("#legend").innerHTML = NAMES.map((n, k) => `<span><i style="background:${COLORS[k]}"></i>${n}</span>`).join("");
+
+// layout of the first layer: tiles by the pixel the gate looks at with input A
+const byPix = Array.from({ length: 144 }, () => []);
+net.l1.a.forEach((p, i) => byPix[p].push(i));
+const side = Math.ceil(Math.sqrt(Math.max(...byPix.map((l) => l.length)))), CELL = 6, GAP = 3, TILE = side * CELL + GAP;
+const mc = $("#mosaic"), mctx = mc.getContext("2d");
+mc.width = 12 * TILE; mc.height = 12 * TILE; mc.style.width = "100%"; mc.style.maxWidth = "560px"; mc.style.height = "auto";
+const pos = new Array(2000);
+byPix.forEach((l, p) => l.forEach((g, j) => { pos[g] = [(p % 12) * TILE + (j % side) * CELL, Math.floor(p / 12) * TILE + Math.floor(j / side) * CELL]; }));
+
+let cur = 16;
+function render(e) {
+  cur = e; const f = frames[e], prev = frames[Math.max(0, e - 1)];
+  $("#slider").value = e; $("#ep").textContent = e === 0 ? "Start" : "Runde " + e;
+  $("#n-hand").textContent = f.hand == null ? "–" : de(f.hand * 100) + " %";
+  $("#n-font").textContent = f.fonts == null ? "–" : de(f.fonts * 100) + " %";
+  $("#n-loss").textContent = f.loss == null ? "–" : de(f.loss, 3);
+  $("#n-beta").textContent = de(f.beta, 2);
+  let ch = 0; for (let i = 0; i < 2000; i++) if (f.l1[i] !== prev.l1[i]) ch++;
+  $("#n-change").textContent = e === 0 ? "–" : ch.toLocaleString("de-DE") + " von 2.000";
+  mctx.clearRect(0, 0, mc.width, mc.height);
+  for (let i = 0; i < 2000; i++) { mctx.fillStyle = COLORS[f.l1[i]]; mctx.fillRect(pos[i][0], pos[i][1], CELL - 1, CELL - 1); if (e > 0 && f.l1[i] !== prev.l1[i]) { mctx.strokeStyle = css("--text"); mctx.lineWidth = 1; mctx.strokeRect(pos[i][0] - 0.5, pos[i][1] - 0.5, CELL, CELL); } }
+  // histograms
+  const h = $("#hist"); h.innerHTML = "";
+  const el = (n, a, t) => { const x = document.createElementNS(NS, n); for (const k in a) x.setAttribute(k, a[k]); if (t != null) x.textContent = t; h.appendChild(x); return x; };
+  f.layers.forEach((L, li) => {
+    const y0 = 12 + li * 64, mx = Math.max(...L.hist);
+    el("text", { x: 0, y: y0 + 26 }, "Schicht " + (li + 1));
+    L.hist.forEach((c, k) => { const bh = Math.max(c ? 1.5 : 0, Math.sqrt(c / widths[li]) * 44); el("rect", { x: 62 + k * 28, y: y0 + 48 - bh, width: 22, height: bh, rx: 2, fill: COLORS[k] }); });
+    el("line", { x1: 62, x2: 62 + 16 * 28 - 6, y1: y0 + 49, y2: y0 + 49, stroke: css("--border") });
+  });
+  drawCurves();
+}
+function drawCurves() {
+  const g = $("#curves"); g.innerHTML = "";
+  const el = (n, a, t) => { const x = document.createElementNS(NS, n); for (const k in a) x.setAttribute(k, a[k]); if (t != null) x.textContent = t; g.appendChild(x); return x; };
+  const X = (e) => 50 + e * 50, Y = (v) => 230 - v * 210;     // v from 0 to 1
+  [0, 0.25, 0.5, 0.75, 1].forEach((v) => { el("line", { x1: 50, x2: 850, y1: Y(v), y2: Y(v), stroke: css("--border") }); el("text", { x: 8, y: Y(v) + 4 }, Math.round(v * 100) + " %"); });
+  for (let e = 0; e <= 16; e += 2) el("text", { x: X(e) - 4, y: 252 }, e === 0 ? "Start" : e);
+  const line = (key, color, dash) => { const pts = frames.filter((f) => f[key] != null).map((f) => `${X(f.epoch)},${Y(f[key])}`); el("polyline", { points: pts.join(" "), fill: "none", stroke: color, "stroke-width": 2, "stroke-dasharray": dash || "" }); };
+  line("hand", css("--brand")); line("fonts", css("--text-3"), "4 3");
+  const settled = frames.map((f) => ({ epoch: f.epoch, v: f.layers[0].settled })).filter((p) => p.v != null);
+  el("polyline", { points: settled.map((p) => `${X(p.epoch)},${Y(p.v)}`).join(" "), fill: "none", stroke: css("--warn"), "stroke-width": 2 });
+  el("text", { x: 430, y: 168 }, "Blau: Handschrift richtig"); el("text", { x: 430, y: 184 }, "Grau gestrichelt: Schriftarten richtig");
+  el("text", { x: 430, y: 200 }, "Orange: Anteil der Gatter, die sich festgelegt haben (Schicht 1)");
+  el("line", { x1: X(cur), x2: X(cur), y1: 14, y2: 232, stroke: css("--text"), "stroke-width": 1, "stroke-dasharray": "2 3" });
+}
+let timer = 0;
+$("#slider").oninput = (e) => { clearInterval(timer); render(+e.target.value); };
+$("#play").onclick = () => {
+  clearInterval(timer); let e = 0; render(0);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { render(16); return; }
+  timer = setInterval(() => { e++; render(e); if (e >= 16) clearInterval(timer); }, 700);
+};
+render(+(/#e=(\d+)/.exec(location.hash) || [0, 16])[1]);
+
+</script>
+</body>
+</html>

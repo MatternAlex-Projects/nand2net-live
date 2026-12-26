@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kosmos · Nand2Net</title>
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t:240ms;--t-slow:520ms;--stagger:45ms}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{height:100%}
+body{overflow:hidden}
+#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+.hud{position:fixed;z-index:2;background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s3);backdrop-filter:blur(8px)}
+#top{left:var(--s3);top:var(--s3);right:var(--s3);display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center}
+.logo b{color:var(--brand-ink)}
+a.back{color:var(--brand-ink);text-decoration:none;font-size:var(--fs-sm)}
+#side{left:var(--s3);bottom:var(--s3);width:250px;display:grid;gap:var(--s2)}
+#info{right:var(--s3);bottom:var(--s3);width:300px;font-size:var(--fs-sm);color:var(--text-2);line-height:1.55}
+#info b{color:var(--text)}
+#pad{width:100%;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:inherit;font-size:var(--fs-sm);color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+button.active{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.stat{font:var(--fs-sm) var(--mono);color:var(--text-2)}
+.stat b{color:var(--text)}
+.votes{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;align-items:end;height:54px}
+.votes i{display:block;background:var(--border-strong);border-radius:2px 2px 0 0;position:relative}
+.votes i.win{background:var(--brand)}
+.vl{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;text-align:center;font:var(--fs-xs) var(--mono);color:var(--text-3)}
+.big{font:650 40px/1 var(--mono);color:var(--brand-ink)}
+@media(max-width:760px){#info{display:none}#side{width:170px}.big{font-size:28px}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Alle Gatter und Drähte der Schaltung in 3D"></canvas>
+<div class="hud" id="top">
+  <h1 class="logo" style="font-size:var(--fs-md)"><b>Nand2Net</b> Kosmos</h1>
+  <span class="stat" id="stats"></span>
+  <div class="row">
+    <button id="b-flow" class="active">Signalfluss</button>
+    <button id="b-wires" class="active">Alle Drähte</button>
+    <button id="b-hot">Nur Drähte mit Strom</button>
+    <button id="b-learn">Nur Gelerntes</button>
+    <button id="b-spin" class="active">Drehen</button>
+    <button id="b-win">Gewinner verfolgen</button>
+    <button id="b-home">Ansicht zurück</button>
+  </div>
+  <span><a class="back" href="labor.html">Labor</a> · <a class="back" href="roentgen.html">Röntgenblick</a> · <a class="back" href="einfach.html">einfach</a></span>
+</div>
+<div class="hud" id="side">
+  <span class="label">Zeichne eine Ziffer</span>
+  <canvas id="pad" width="240" height="240" aria-label="Zeichenfläche"></canvas>
+  <div class="row" style="justify-content:space-between"><button id="clear">Löschen</button><span class="big" id="answer">–</span></div>
+  <div class="votes" id="votes"></div><div class="vl">0123456789</div>
+</div>
+<div class="hud" id="info">Ziehen dreht, Mausrad zoomt, Shift und Ziehen verschiebt. Klicke einen Punkt: Dann leuchtet alles, was ihn beeinflusst.</div>
+<script src="gatenet.js"></script>
+<script src="gatenet-logic.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const net = window.GATENET, first = 2 + net.inputs, N = net.a.length, NODES = first + N;
+const de = (n) => n.toLocaleString("de-DE");
+document.querySelector(".vl").innerHTML = [...Array(10).keys()].map((k) => `<span>${k}</span>`).join("");
+$("#votes").innerHTML = "<i></i>".repeat(10);
+
+/* ---------- colours from the design tokens ---------- */
+const probe = document.createElement("div"); document.body.appendChild(probe);
+function rgb(v) { probe.style.color = `var(${v})`; const m = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number); return m[0] > 1 || m[1] > 1 || m[2] > 1 ? [m[0] / 255, m[1] / 255, m[2] / 255] : m.slice(0, 3); }
+let C = {};
+function readColours() { C = { brand: rgb("--brand"), text: rgb("--text"), text2: rgb("--text-2"), off: rgb("--border-strong"), warn: rgb("--warn"), run: rgb("--run"), bg: rgb("--surface") }; C.dark = (C.bg[0] + C.bg[1] + C.bg[2]) < 1.5; }
+readColours();
+
+/* ---------- levels ---------- */
+const lev = new Int16Array(NODES); let maxLev = 0;
+for (let i = 0; i < N; i++) { const l = 1 + Math.max(lev[net.a[i]], lev[net.b[i]]); lev[first + i] = l; if (l > maxLev) maxLev = l; }
+const cnt = new Int32Array(maxLev + 1); for (let i = 0; i < N; i++) cnt[lev[first + i]]++;
+const maxCount = Math.max(...cnt);
+const zs = [0]; for (let l = 1; l <= maxLev; l++) zs.push(zs[l - 1] + (l === 1 ? 1.6 : 0.18 + 1.3 * Math.sqrt(cnt[l] / maxCount)));
+const LEN = 3.2, R0 = 1.0;
+const zOf = (l) => (zs[l] / zs[maxLev] - 0.5) * LEN;
+
+/* ---------- 3D layout: pixels on a square at the start, every gate follows its inputs ---------- */
+const pos = new Float32Array(NODES * 3), ang = new Float32Array(NODES), rho = new Float32Array(NODES);
+const hash = (i) => { let x = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+for (let i = 0; i < net.inputs; i++) {
+  const x = (i % 12 - 5.5) / 6.6, y = -(Math.floor(i / 12) - 5.5) / 6.6;
+  pos[(2 + i) * 3] = x * R0; pos[(2 + i) * 3 + 1] = y * R0; pos[(2 + i) * 3 + 2] = zOf(0);
+  ang[2 + i] = Math.atan2(y, x); rho[2 + i] = Math.min(1, Math.hypot(x, y));
+}
+for (let i = 0; i < N; i++) {
+  const id = first + i, ps = [net.a[i], net.b[i]].filter((p) => p >= 2);
+  let sx = 0, sy = 0, sr = 0;
+  for (const p of ps) { sx += Math.cos(ang[p]); sy += Math.sin(ang[p]); sr += rho[p]; }
+  const n = Math.max(1, ps.length), j = hash(id), j2 = hash(id * 7 + 3);
+  ang[id] = (ps.length ? Math.atan2(sy, sx) : j * 6.283) + (j - 0.5) * 0.35;
+  rho[id] = Math.min(1, Math.max(0.04, (ps.length ? sr / n : 0.5) * 0.97 + (j2 - 0.5) * 0.12));
+  const R = R0 * (0.05 + 0.95 * Math.sqrt(cnt[lev[id]] / maxCount));
+  pos[id * 3] = Math.cos(ang[id]) * rho[id] * R; pos[id * 3 + 1] = Math.sin(ang[id]) * rho[id] * R; pos[id * 3 + 2] = zOf(lev[id]);
+}
+const learnedNode = (id) => id >= first && id < first + net.learned;
+
+/* ---------- wires ---------- */
+const wires = [];   // [src, dst]
+for (let i = 0; i < N; i++) { const id = first + i; if (net.a[i] >= 2) wires.push(net.a[i], id); if (net.b[i] >= 2 && net.b[i] !== net.a[i]) wires.push(net.b[i], id); }
+const W = wires.length / 2;
+$("#stats").innerHTML = `<b>${de(N)}</b> Gatter · <b>${de(W)}</b> Drähte · <b>${maxLev}</b> Stufen`;
+
+/* ---------- WebGL ---------- */
+const cv = $("#gl"), gl = cv.getContext("webgl", { antialias: true, premultipliedAlpha: false });
+if (!gl) { $("#info").innerHTML = "<b>WebGL fehlt</b> in diesem Browser. Der Röntgenblick zeigt dieselbe Schaltung in 2D."; }
+function prog(vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); }
+  gl.linkProgram(p); return p;
+}
+const HEAD = `precision mediump float; uniform mat4 M; uniform vec3 cOn, cOnL, cOff, cSel; uniform float hot, learnOnly, hasSel, dark, coneK;`;
+// wires: a = position, b = (value of source, learned, in selected cone)
+const wireP = prog(`${HEAD} attribute vec3 p; attribute vec3 f; varying vec4 col;
+  void main(){ gl_Position = M * vec4(p,1.0);
+    float on=f.x, L=f.y, cone=f.z;
+    vec3 c = on>0.5 ? (L>0.5? cOnL : cOn) : cOff;
+    float a = on>0.5 ? 0.32 : 0.07;
+    if (hot>0.5 && on<0.5) a = 0.0;
+    if (learnOnly>0.5 && L<0.5) a *= 0.12;
+    if (hasSel>0.5) { a = cone>0.5 ? (on>0.5?0.75:0.35)*coneK : a*0.12; if (cone>0.5 && on<0.5) c = cSel; }
+    col = vec4(c, a); }`,
+  `precision mediump float; varying vec4 col; void main(){ gl_FragColor = col; }`);
+const nodeP = prog(`${HEAD} attribute vec3 p; attribute vec3 f; uniform float size; varying vec4 col;
+  void main(){ vec4 q = M * vec4(p,1.0); gl_Position = q;
+    float on=f.x, L=f.y, cone=f.z;
+    gl_PointSize = clamp(size / q.w, 1.5, 14.0) * (on>0.5?1.0:0.75);
+    vec3 c = on>0.5 ? (L>0.5? cOnL : cOn) : cOff;
+    float a = on>0.5 ? 0.9 : 0.35;
+    if (learnOnly>0.5 && L<0.5) a *= 0.15;
+    if (hasSel>0.5 && cone<0.5) a *= 0.12;
+    col = vec4(c,a); }`,
+  `precision mediump float; varying vec4 col; void main(){ vec2 d = gl_PointCoord-0.5; float r = dot(d,d); if (r>0.25) discard; gl_FragColor = vec4(col.rgb, col.a*(1.0-r*2.4)); }`);
+// signal particles: travel along wires carrying a 1 when the wave passes their level
+const flowP = prog(`${HEAD} attribute vec3 s; attribute vec3 d; attribute vec3 g; uniform float wave; uniform float size; varying float al;
+  void main(){ float ls=g.x, ld=g.y, on=g.z;
+    float t = (wave - ls) / max(1.0, ld - ls);
+    al = (on>0.5 && t>=0.0 && t<=1.0) ? 1.0 : 0.0;
+    vec4 q = M * vec4(mix(s,d,clamp(t,0.0,1.0)),1.0); gl_Position = q; gl_PointSize = clamp(size*0.6/q.w, 1.2, 6.0); }`,
+  `precision mediump float; uniform vec3 cOnL; varying float al; void main(){ if (al<0.5) discard; vec2 d=gl_PointCoord-0.5; float r=dot(d,d); if(r>0.25) discard; gl_FragColor=vec4(mix(cOnL,vec3(1.0),0.15),0.8*(1.0-r*4.0)); }`);
+
+function buf(data, dyn) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); return b; }
+const wPos = new Float32Array(W * 6), wFlag = new Float32Array(W * 6);
+const fS = new Float32Array(W * 3), fD = new Float32Array(W * 3), fG = new Float32Array(W * 3);
+for (let w = 0; w < W; w++) {
+  const s = wires[2 * w], d = wires[2 * w + 1];
+  wPos.set(pos.subarray(s * 3, s * 3 + 3), w * 6); wPos.set(pos.subarray(d * 3, d * 3 + 3), w * 6 + 3);
+  fS.set(pos.subarray(s * 3, s * 3 + 3), w * 3); fD.set(pos.subarray(d * 3, d * 3 + 3), w * 3);
+  fG[w * 3] = lev[s]; fG[w * 3 + 1] = lev[d];
+}
+const nPos = pos.slice(6), nFlag = new Float32Array((NODES - 2) * 3);
+let B = {};
+if (gl) B = { wPos: buf(wPos), wFlag: buf(wFlag, 1), fS: buf(fS), fD: buf(fD), fG: buf(fG, 1), nPos: buf(nPos), nFlag: buf(nFlag, 1) };
+
+/* ---------- state ---------- */
+let values = new Uint8Array(NODES), result = null, cone = null, sel = -1, follow = false;
+const opt = { flow: true, wires: true, hot: false, learn: false, spin: true };
+function refreshFlags() {
+  for (let w = 0; w < W; w++) {
+    const s = wires[2 * w], d = wires[2 * w + 1], on = values[s], L = learnedNode(d) ? 1 : 0, c = cone && cone[d] && cone[s] ? 1 : 0;
+    wFlag[w * 6] = wFlag[w * 6 + 3] = on; wFlag[w * 6 + 1] = wFlag[w * 6 + 4] = L; wFlag[w * 6 + 2] = wFlag[w * 6 + 5] = c;
+    fG[w * 3 + 2] = on;
+  }
+  for (let id = 2; id < NODES; id++) { const k = (id - 2) * 3; nFlag[k] = values[id]; nFlag[k + 1] = id < first || learnedNode(id) ? 1 : 0; nFlag[k + 2] = cone && cone[id] ? 1 : 0; }
+  if (!gl) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, B.wFlag); gl.bufferSubData(gl.ARRAY_BUFFER, 0, wFlag);
+  gl.bindBuffer(gl.ARRAY_BUFFER, B.fG); gl.bufferSubData(gl.ARRAY_BUFFER, 0, fG);
+  gl.bindBuffer(gl.ARRAY_BUFFER, B.nFlag); gl.bufferSubData(gl.ARRAY_BUFFER, 0, nFlag);
+}
+let coneSize = 0;
+function select(id) {
+  sel = id; cone = null; coneSize = 0;
+  if (id >= 0) { cone = new Uint8Array(NODES); const st = [id]; cone[id] = 1; while (st.length) { const x = st.pop(); coneSize++; if (x < first) continue; for (const p of [net.a[x - first], net.b[x - first]]) if (p >= 2 && !cone[p]) { cone[p] = 1; st.push(p); } } }
+  refreshFlags(); describe();
+}
+function describe() {
+  if (sel < 0) { $("#info").innerHTML = "Ziehen dreht, Mausrad zoomt, Shift und Ziehen verschiebt. Klicke einen Punkt: Dann leuchtet alles, was ihn beeinflusst."; return; }
+  const v = values[sel];
+  if (sel < first) { $("#info").innerHTML = `<b>Pixel ${sel - 2}</b> (Zeile ${Math.floor((sel - 2) / 12) + 1}, Spalte ${(sel - 2) % 12 + 1}) · Wert <b>${v}</b>`; return; }
+  const part = learnedNode(sel) ? "gelernter Teil" : "Zählschaltung", isWin = net.winner.indexOf(sel);
+  const name = (n) => (n < first ? `Pixel ${n - 2}` : `Gatter ${de(n - first + 1)}`);
+  $("#info").innerHTML = `<b>Gatter ${de(sel - first + 1)}</b> · ${part}${isWin >= 0 ? ` · <b>Ausgang „ist es eine ${isWin}?“</b>` : ""}<br>Stufe <b>${lev[sel]}</b> von ${maxLev} · Wert <b>${v}</b><br>Eingänge: ${name(net.a[sel - first])} und ${name(net.b[sel - first])}<br>Beeinflusst von <b>${de(coneSize)}</b> Gattern und Pixeln. Klick ins Leere hebt die Auswahl auf.`;
+}
+
+/* ---------- camera ---------- */
+const cam = { yaw: -0.9, pitch: 0.38, dist: 3.3, tx: 0, ty: 0, tz: 0 };
+const HOME = { ...cam };
+function persp(f, a, n, fa) { const t = 1 / Math.tan(f / 2); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]; }
+function mul(a, b) { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; }
+function view() {
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const ex = cam.tx + cam.dist * cp * sy, ey = cam.ty + cam.dist * sp, ez = cam.tz + cam.dist * cp * cy;
+  let fx = cam.tx - ex, fy = cam.ty - ey, fz = cam.tz - ez; const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+  let sx = fy * 0 - fz * 1, sY = fz * 0 - fx * 0, sz = fx * 1 - fy * 0; const sl = Math.hypot(sx, sY, sz); sx /= sl; sY /= sl; sz /= sl;
+  const ux = sY * fz - sz * fy, uy = sz * fx - sx * fz, uz = sx * fy - sY * fx;
+  return [sx, ux, -fx, 0, sY, uy, -fy, 0, sz, uz, -fz, 0, -(sx * ex + sY * ey + sz * ez), -(ux * ex + uy * ey + uz * ez), fx * ex + fy * ey + fz * ez, 1];
+}
+let MVP = null, dpr = 1;
+function resize() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }
+addEventListener("resize", resize); resize();
+
+/* ---------- interaction ---------- */
+let drag = null;
+cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false, pan: e.shiftKey || e.button === 2 }; });
+cv.addEventListener("pointermove", (e) => {
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; cv.classList.add("drag"); opt.spin = false; $("#b-spin").classList.remove("active"); }
+  if (drag.pan) { const k = cam.dist * 0.0012; cam.tx -= dx * k * Math.cos(cam.yaw); cam.tz += dx * k * Math.sin(cam.yaw); cam.ty += dy * k; }
+  else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(-1.4, Math.min(1.4, cam.pitch + dy * 0.006)); }
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+cv.addEventListener("pointerup", (e) => { if (drag && !drag.moved) pick(e.clientX, e.clientY); drag = null; cv.classList.remove("drag"); });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+cv.addEventListener("wheel", (e) => { e.preventDefault(); cam.dist = Math.max(0.25, Math.min(12, cam.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+function pick(px, py) {
+  if (!MVP) return; let best = -1, bd = 12 * 12, bz = 1e9;
+  for (let id = 2; id < NODES; id++) {
+    const x = pos[id * 3], y = pos[id * 3 + 1], z = pos[id * 3 + 2];
+    const cw = MVP[3] * x + MVP[7] * y + MVP[11] * z + MVP[15]; if (cw <= 0) continue;
+    const sx = ((MVP[0] * x + MVP[4] * y + MVP[8] * z + MVP[12]) / cw * 0.5 + 0.5) * innerWidth;
+    const sy = (0.5 - (MVP[1] * x + MVP[5] * y + MVP[9] * z + MVP[13]) / cw * 0.5) * innerHeight;
+    const d = (sx - px) ** 2 + (sy - py) ** 2;
+    if (d < bd - 4 || (d < bd + 4 && cw < bz)) { bd = d; best = id; bz = cw; }
+  }
+  follow = false; $("#b-win").classList.remove("active"); select(best);
+}
+const toggle = (id, key, after) => { $(id).onclick = () => { opt[key] = !opt[key]; $(id).classList.toggle("active", opt[key]); after && after(); }; };
+toggle("#b-flow", "flow"); toggle("#b-wires", "wires"); toggle("#b-hot", "hot"); toggle("#b-learn", "learn"); toggle("#b-spin", "spin");
+$("#b-home").onclick = () => Object.assign(cam, HOME);
+$("#b-win").onclick = () => { follow = !follow; $("#b-win").classList.toggle("active", follow); if (follow && result) select(net.winner[result.winner]); else select(-1); };
+
+/* ---------- render loop ---------- */
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let t0 = performance.now(), last = t0;
+function attr(p, name, b, n) { const loc = gl.getAttribLocation(p, name); if (loc < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0); }
+function uni(p, wave) {
+  gl.useProgram(p); const u = (n) => gl.getUniformLocation(p, n);
+  gl.uniformMatrix4fv(u("M"), false, MVP);
+  gl.uniform3fv(u("cOn"), C.text2); gl.uniform3fv(u("cOnL"), C.brand); gl.uniform3fv(u("cOff"), C.off); gl.uniform3fv(u("cSel"), C.warn);
+  gl.uniform1f(u("hot"), opt.hot ? 1 : 0); gl.uniform1f(u("learnOnly"), opt.learn ? 1 : 0); gl.uniform1f(u("hasSel"), sel >= 0 ? 1 : 0);
+  gl.uniform1f(u("dark"), C.dark ? 1 : 0); gl.uniform1f(u("coneK"), Math.min(1, Math.max(0.12, 1500 / Math.max(1, coneSize)))); gl.uniform1f(u("size"), 13 * dpr); if (wave != null) gl.uniform1f(u("wave"), wave);
+}
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (opt.spin && !reduce) cam.yaw += dt * 0.12;
+  if (gl) {
+    gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    MVP = mul(persp(0.9, innerWidth / innerHeight, 0.02, 50), view());
+    // disable all attribute arrays between programs
+    for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
+    if (opt.wires || sel >= 0) { uni(wireP); attr(wireP, "p", B.wPos, 3); attr(wireP, "f", B.wFlag, 3); gl.drawArrays(gl.LINES, 0, W * 2); }
+    for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
+    uni(nodeP); attr(nodeP, "p", B.nPos, 3); attr(nodeP, "f", B.nFlag, 3); gl.drawArrays(gl.POINTS, 0, NODES - 2);
+    if (opt.flow && result && !reduce) {
+      for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
+      const wave = (((now - t0) / 1000) * 34) % (maxLev + 30) - 4;
+      uni(flowP, wave); attr(flowP, "s", B.fS, 3); attr(flowP, "d", B.fD, 3); attr(flowP, "g", B.fG, 3); gl.drawArrays(gl.POINTS, 0, W);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- drawing pad ---------- */
+const pad = $("#pad"), ctx = pad.getContext("2d", { willReadFrequently: true });
+ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = 20;
+let empty = true, drawing = false, lastP = null, example = true;
+const css = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
+function recompute() {
+  const img = ctx.getImageData(0, 0, 240, 240).data, gray = new Float32Array(240 * 240);
+  for (let i = 0; i < gray.length; i++) gray[i] = img[i * 4 + 3];
+  const bits = empty ? null : normalise(gray, 240, 240);
+  result = bits ? runCircuit(net, bits) : null; values = result ? result.values : new Uint8Array(NODES);
+  $("#answer").textContent = result ? result.winner : "–";
+  [...$("#votes").children].forEach((b, k) => { const c = result ? result.counts[k] : 0; b.style.height = Math.max(2, c / net.group * 54) + "px"; b.classList.toggle("win", !!result && k === result.winner); b.title = `${k}: ${c} Stimmen`; });
+  if (follow && result) select(net.winner[result.winner]); else { refreshFlags(); describe(); }
+  t0 = performance.now();
+}
+const pp = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * 240 / r.width, (e.clientY - r.top) * 240 / r.height]; };
+const stroke = (pts) => { ctx.strokeStyle = css("--text"); ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach((p) => ctx.lineTo(...p)); if (pts.length === 1) ctx.lineTo(pts[0][0] + 0.1, pts[0][1]); ctx.stroke(); empty = false; };
+pad.addEventListener("pointerdown", (e) => { if (example) { ctx.clearRect(0, 0, 240, 240); example = false; } drawing = true; lastP = pp(e); pad.setPointerCapture(e.pointerId); stroke([lastP]); });
+pad.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pp(e); stroke([lastP, p]); lastP = p; });
+const end = () => { if (drawing) { drawing = false; recompute(); } };
+pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
+$("#clear").onclick = () => { ctx.clearRect(0, 0, 240, 240); empty = true; example = false; recompute(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", readColours);
+
+stroke([[70, 60], [170, 60], [110, 190]]); recompute();
+const h = location.hash;
+if (/sel=(\d+)/.test(h)) select(first + +/sel=(\d+)/.exec(h)[1] - 1);
+if (/win/.test(h)) { follow = true; $("#b-win").classList.add("active"); select(net.winner[result.winner]); }
+if (/yaw=(-?[\d.]+)/.test(h)) { cam.yaw = +/yaw=(-?[\d.]+)/.exec(h)[1]; opt.spin = false; }
+if (/dist=([\d.]+)/.test(h)) cam.dist = +/dist=([\d.]+)/.exec(h)[1];
+if (/hot/.test(h)) { opt.hot = true; $("#b-hot").classList.add("active"); }
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>

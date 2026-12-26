@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Werkstatt · Nand2Net</title>
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t:240ms;--t-slow:520ms;--stagger:45ms}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Seite */
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3);padding:var(--s5) var(--s4) var(--s3);max-width:1280px;margin:0 auto}
+.logo b{color:var(--brand-ink)}
+a.back{color:var(--brand-ink);text-decoration:none;font-size:var(--fs-sm)}
+a.back:hover{text-decoration:underline}
+main{max-width:1280px;margin:0 auto;padding:0 var(--s4) var(--s7);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+.lead{max-width:72ch;color:var(--text-2);margin:var(--s1) 0 var(--s3)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+button,select{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+button.active{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s4);min-width:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+canvas{display:block;max-width:100%}
+.nums{display:flex;flex-wrap:wrap;gap:var(--s5);margin:var(--s2) 0}
+.nums div{font-size:var(--fs-xs);color:var(--text-2);text-transform:uppercase;letter-spacing:.06em}
+.nums b{display:block;font:650 28px/1.1 var(--mono);color:var(--text);letter-spacing:0;text-transform:none}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--brand)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--fs-xs);color:var(--text-2);margin-top:var(--s2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+svg text{fill:var(--text-3);font:11px var(--font)}
+.info{font-size:var(--fs-sm);color:var(--text-2);line-height:1.6;max-width:62ch}
+.info b{color:var(--text)}
+#pad{width:240px;max-width:100%;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair}
+.big{font:650 56px/1 var(--mono);color:var(--brand-ink)}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2)}
+.tiles figure{margin:0;text-align:center;font-size:var(--fs-xs);color:var(--text-2)}
+.tiles canvas{width:100%;height:auto;image-rendering:pixelated;border-radius:var(--r-sm);border:1px solid var(--border)}
+.calc{display:flex;flex-wrap:wrap;gap:var(--s4);align-items:center}
+.pad{width:200px;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair}
+.ops{display:grid;gap:var(--s2)}
+.ops button{font:650 24px var(--mono);width:52px;height:52px;padding:0}
+.go{font-weight:650;background:var(--brand);color:#fff;border-color:var(--brand);padding:10px 18px}
+.go:hover{filter:brightness(1.1)}
+.eq{font:650 44px/1.1 var(--mono);color:var(--text)}
+.eq b{color:var(--brand-ink)}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+@media(min-width:1000px){.grid3{grid-template-columns:300px minmax(0,1fr) minmax(0,1.1fr)}}
+.regs{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font:var(--fs-sm) var(--mono);margin-top:var(--s2)}
+.regs span:nth-child(odd){color:var(--text-3)}
+.regs .bin{font-size:11px;color:var(--text-3);letter-spacing:.5px}
+.flash{animation:fl .5s var(--ease-out)}
+@keyframes fl{from{background:var(--brand-soft)}to{background:transparent}}
+#list{font:12px/1.55 var(--mono);color:var(--text-2);max-height:430px;overflow:auto;margin-top:var(--s2);padding-right:4px}
+#list div{padding:0 6px;border-radius:4px;white-space:pre}
+#list div.cur{background:var(--brand-soft);color:var(--brand-ink);font-weight:600}
+#list div.cop{background:color-mix(in srgb,var(--warn) 25%,transparent);color:var(--text)}
+.mem{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-top:var(--s2)}
+.mem div{font:11px/1.2 var(--mono);padding:5px 3px;border-radius:4px;background:var(--surface-2);border:1px solid var(--border);text-align:center;min-width:0;overflow:hidden}
+.mem div i{display:block;font-style:normal;font-size:9px;color:var(--text-3)}
+.mem .pa{border-color:color-mix(in srgb,var(--brand) 60%,transparent)}
+.mem .pb{border-color:color-mix(in srgb,var(--ok) 60%,transparent)}
+.mem .port{background:color-mix(in srgb,var(--warn) 18%,transparent);border-color:var(--warn)}
+.mem .var{border-color:var(--border-strong)}
+.minis{display:flex;gap:var(--s3);margin-top:var(--s3);flex-wrap:wrap}
+.minis figure{margin:0;font-size:var(--fs-xs);color:var(--text-2);text-align:center}
+.minis canvas{width:96px;height:96px;image-rendering:pixelated;border:1px solid var(--border);border-radius:4px;display:block;margin-bottom:4px}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+@media(min-width:1100px){.wgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1fr)}}
+.editor{display:grid;grid-template-columns:auto minmax(0,1fr);border:1px solid var(--border-strong);border-radius:var(--r);overflow:hidden;background:var(--surface-2);margin-top:var(--s2)}
+.gutter{font:13px/1.6 var(--mono);color:var(--text-3);padding:10px 8px;text-align:right;user-select:none;white-space:pre;background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.gutter .err{color:var(--warn);font-weight:700}
+#code{font:13px/1.6 var(--mono);color:var(--text);background:transparent;border:0;outline:0;resize:vertical;min-height:380px;padding:10px;white-space:pre;overflow:auto;tab-size:4}
+#msg{font-size:var(--fs-sm);margin-top:var(--s2);min-height:1.5em}
+#msg.bad{color:var(--warn)} #msg.good{color:var(--ok, var(--text-2))}
+.vars{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px;margin-top:var(--s2)}
+.vars div{font:12px var(--mono);border:1px solid var(--border);border-radius:6px;padding:6px 8px;background:var(--surface-2)}
+.vars b{display:block;font-size:16px;color:var(--text)}
+code{font-family:var(--mono)}
+</style>
+</head>
+<body>
+<header class="rein">
+  <h1 class="logo"><b>Nand2Net</b> Werkstatt</h1>
+  <span class="chip ok">Compiler und Prozessor im Browser</span>
+  <a class="back" href="labor.html">Labor</a> · <a class="back" href="rechner.html">Rechner</a> · <a class="back" href="kosmos.html">Kosmos</a>
+</header>
+<main>
+  <p class="lead rein" style="--i:1">Schreib ein Programm in der Sprache N2. Es wird beim Tippen in Maschinenbefehle übersetzt und läuft auf dem Prozessor N2, Takt für Takt sichtbar. Wer <code>mem[25]</code> liest, fragt die KI-Schaltung nach der Ziffer im Zeichenfeld.</p>
+  <section class="wgrid">
+    <div class="card rein" style="--i:2">
+      <div class="row" style="justify-content:space-between"><span class="label">Programm</span><select id="ex" aria-label="Beispiel laden"></select></div>
+      <div class="editor"><div class="gutter" id="gut">1</div><textarea id="code" spellcheck="false" aria-label="Programmtext"></textarea></div>
+      <div id="msg"></div>
+      <div class="row" style="margin-top:var(--s2)"><button class="go" id="run">Ausführen</button><button id="step">Ein Takt</button><button id="fast">Sofort zu Ende</button><button id="reset">Zurücksetzen</button>
+        <label class="info">Tempo <input id="speed" type="range" min="0" max="12" value="6"></label></div>
+      <details style="margin-top:var(--s3)"><summary class="info">Sprache in Kürze</summary><p class="info">Variablen: <code>x = 3 + y</code>. Speicher: <code>mem[i] = mem[i + 1]</code>. Schleife: <code>while i &lt; 10 { ... }</code>. Bedingung: <code>if a == b { ... } else { ... }</code>. Rechnen: <code>+ - &amp; |</code>, Vergleiche <code>== != &lt; &gt; &lt;= &gt;=</code>, Zahlen von -128 bis 127, Kommentar mit <code>#</code>. <code>mem[0..31]</code> sind frei, <code>mem[16..24]</code> ist das Bild für die KI, <code>mem[25]</code> ihre Antwort.</p></details>
+    </div>
+    <div class="card rein" style="--i:3"><span class="label">Maschinenbefehle (<span id="ninst">0</span> von 256)</span><div id="list"></div></div>
+    <div class="card rein" style="--i:4"><span class="label">Prozessor</span>
+      <div class="nums"><div>Takt<b id="n-step">0</b></div><div>Fragen an die KI<b id="n-ask">0</b></div><div>Status<b id="n-state" style="font-size:18px">bereit</b></div></div>
+      <div class="regs" id="regs"></div>
+      <span class="label" style="display:block;margin-top:var(--s3)">Variablen</span><div class="vars" id="vars"></div>
+      <span class="label" style="display:block;margin-top:var(--s3)">Speicher</span><div class="mem" id="mem"></div>
+      <span class="label" style="display:block;margin-top:var(--s3)">Bild für die KI (mem[16..24])</span>
+      <div class="row" style="margin-top:var(--s2)"><canvas class="pad" id="pad" width="240" height="240" style="width:160px" aria-label="Zeichenfeld für die KI"></canvas><button id="padclear">Löschen</button></div>
+    </div>
+  </section>
+</main>
+<script src="gatenet.js"></script>
+<script src="gatenet-logic.js"></script>
+<script src="programs.js"></script>
+<script src="n2.js"></script>
+<script src="n2lang.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const net = window.GATENET, css = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
+const de = (n) => n.toLocaleString("de-DE");
+const NAMES = { "primes.n2": "Primzahlsieb", "countdown.n2": "Countdown", "sort.n2": "Sortieren", "gcd.n2": "Größter gemeinsamer Teiler", "squares.n2": "Quadratzahlen", "calculator.n2": "Rechner (fragt die KI)", "sensitivity.n2": "Welche Pixel werfen die KI um" };
+const examples = Object.keys(window.PROGRAMS).filter((k) => k.endsWith(".n2")).sort((a, b) => Object.keys(NAMES).indexOf(a) - Object.keys(NAMES).indexOf(b));
+$("#ex").innerHTML = examples.map((k) => `<option value="${k}">${NAMES[k] || k}</option>`).join("");
+$("#mem").innerHTML = Array.from({ length: 64 }, (_, i) => `<div class="${i >= 16 && i <= 24 ? "pa" : i === 25 ? "port" : i >= 32 ? "var" : ""}"><i>${i}</i><span>0</span></div>`).join("");
+
+let compiled = null, cpu = null, timer = 0;
+const code = $("#code");
+function gutter(errLine) { const n = code.value.split("\n").length; $("#gut").innerHTML = Array.from({ length: n }, (_, i) => (i + 1 === errLine ? `<span class="err">${i + 1}</span>` : i + 1)).join("\n"); }
+code.addEventListener("scroll", () => { $("#gut").scrollTop = code.scrollTop; });
+function build() {
+  stop();
+  try {
+    const c = N2Lang.compile(code.value), words = N2Lang.assemble(c.asm), list = N2Lang.listing(c.asm);
+    compiled = { ...c, words, list };
+    $("#msg").className = "good"; $("#msg").textContent = `Übersetzt: ${words.length} Befehle, ${Object.keys(c.vars).length} Variablen.`;
+    $("#ninst").textContent = words.length; gutter();
+    $("#list").innerHTML = list.map((l, i) => `<div>${String(i).padStart(3, " ")}  ${l}</div>`).join("");
+    reset();
+  } catch (e) {
+    compiled = null; $("#list").innerHTML = ""; $("#ninst").textContent = 0; $("#msg").className = "bad"; $("#msg").textContent = e.message; gutter(e.line); cpu = null; show();
+  }
+}
+let debounce = 0;
+code.addEventListener("input", () => { clearTimeout(debounce); debounce = setTimeout(build, 250); });
+code.addEventListener("keydown", (e) => { if (e.key === "Tab") { e.preventDefault(); const s = code.selectionStart; code.setRangeText("    ", s, code.selectionEnd, "end"); build(); } });
+$("#ex").onchange = () => { code.value = window.PROGRAMS[$("#ex").value].source; build(); };
+
+/* drawing pad for the coprocessor */
+const pad = $("#pad"), pctx = pad.getContext("2d", { willReadFrequently: true });
+pctx.lineCap = pctx.lineJoin = "round"; pctx.lineWidth = 20;
+let pEmpty = true, pDraw = false, pLast = null;
+const ppos = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * 240 / r.width, (e.clientY - r.top) * 240 / r.height]; };
+const pstroke = (pts) => { pctx.strokeStyle = css("--text"); pctx.beginPath(); pctx.moveTo(...pts[0]); pts.slice(1).forEach((p) => pctx.lineTo(...p)); if (pts.length === 1) pctx.lineTo(pts[0][0] + 0.1, pts[0][1]); pctx.stroke(); pEmpty = false; };
+pad.addEventListener("pointerdown", (e) => { pDraw = true; pLast = ppos(e); pad.setPointerCapture(e.pointerId); pstroke([pLast]); });
+pad.addEventListener("pointermove", (e) => { if (!pDraw) return; const p = ppos(e); pstroke([pLast, p]); pLast = p; });
+pad.addEventListener("pointerup", () => { pDraw = false; reset(); });
+$("#padclear").onclick = () => { pctx.clearRect(0, 0, 240, 240); pEmpty = true; reset(); };
+function picture() { if (pEmpty) return null; const d = pctx.getImageData(0, 0, 240, 240).data, g = new Float32Array(240 * 240); for (let i = 0; i < g.length; i++) g[i] = d[i * 4 + 3]; return normalise(g, 240, 240); }
+
+function reset() {
+  stop(); if (!compiled) return;
+  cpu = new N2(compiled.words, net, runCircuit);
+  const bits = picture(); if (bits) for (let w = 0; w < 9; w++) { let v = 0; for (let k = 0; k < 16; k++) v |= bits[16 * w + k] << k; cpu.ram[16 + w] = v; }
+  show();
+}
+function show() {
+  $("#n-step").textContent = cpu ? de(cpu.steps) : 0; $("#n-ask").textContent = cpu ? cpu.asks : 0;
+  $("#n-state").textContent = !cpu ? "Fehler im Programm" : cpu.halted ? "fertig" : timer ? "läuft" : cpu.steps ? "angehalten" : "bereit";
+  if (!cpu) return;
+  $("#regs").innerHTML = [0, 1, 2, 3].map((i) => `<span>r${i}</span><span>${N2.signed(cpu.r[i])} <span class="bin">${cpu.r[i].toString(2).padStart(16, "0")}</span></span>`).join("") + `<span>pc</span><span>${cpu.pc}</span>`;
+  $("#vars").innerHTML = Object.entries(compiled.vars).map(([n, a]) => `<div>${n}<b>${N2.signed(cpu.ram[a])}</b></div>`).join("") || `<span class="info">keine</span>`;
+  const rows = $("#list").children; [...rows].forEach((r) => r.classList.remove("cur", "cop"));
+  const cur = rows[Math.min(cpu.pc, rows.length - 1)];
+  if (cur) { cur.classList.add("cur"); const L = $("#list"); if (cur.offsetTop < L.scrollTop || cur.offsetTop > L.scrollTop + L.clientHeight - 30) L.scrollTop = cur.offsetTop - L.clientHeight / 2; }
+  if (cpu.lastLoad === 25 && rows[cpu.pc - 1]) rows[cpu.pc - 1].classList.add("cop");
+  const cells = $("#mem").children, names = Object.fromEntries(Object.entries(compiled.vars).map(([n, a]) => [a, n]));
+  for (let i = 0; i < 64; i++) {
+    const v = i === 25 ? "KI" : N2.signed(cpu.ram[i]), txt = (names[i] ? names[i] + "=" : "") + v, s = cells[i].lastChild;
+    if (s.textContent !== String(txt)) { s.textContent = txt; if (cpu.steps) { cells[i].classList.remove("flash"); void cells[i].offsetWidth; cells[i].classList.add("flash"); } }
+  }
+}
+function stop() { cancelAnimationFrame(timer); timer = 0; }
+$("#reset").onclick = reset;
+$("#step").onclick = () => { stop(); if (!cpu) return; cpu.step(); show(); };
+$("#fast").onclick = () => { stop(); if (!cpu) return; cpu.run(300000); show(); if (!cpu.halted) $("#msg").textContent = "Nach 300.000 Takten noch nicht fertig. Endlosschleife?"; };
+$("#run").onclick = () => {
+  if (!cpu) return; if (cpu.halted) reset(); stop();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { cpu.run(300000); show(); return; }
+  let acc = 0;
+  const tick = () => {
+    const sp = +$("#speed").value; acc += sp === 0 ? 0.05 : Math.pow(2, sp - 4);
+    while (acc >= 1 && !cpu.halted) { cpu.step(); acc -= 1; }
+    if (cpu.steps > 300000) { $("#msg").textContent = "Nach 300.000 Takten angehalten. Endlosschleife?"; stop(); show(); return; }
+    show(); if (!cpu.halted) timer = requestAnimationFrame(tick); else { timer = 0; show(); }
+  };
+  timer = requestAnimationFrame(tick); show();
+};
+const pre = /#ex=([\w.]+)/.exec(location.hash);
+$("#ex").value = pre ? pre[1] : "primes.n2"; code.value = window.PROGRAMS[$("#ex").value].source; build();
+if (/#.*fast/.test(location.hash)) $("#fast").click();
+if (/#.*bad/.test(location.hash)) { code.value += "\nx = 5 $ 2"; build(); }
+
+</script>
+</body>
+</html>

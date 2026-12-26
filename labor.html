@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nand2Net Labor</title>
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t:240ms;--t-slow:520ms;--stagger:45ms}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Seite */
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3);padding:var(--s5);max-width:1100px;margin:0 auto}
+.logo b{color:var(--brand-ink)}
+main{max-width:1100px;margin:0 auto;padding:0 var(--s4) var(--s7);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+header{padding-left:var(--s4);padding-right:var(--s4)}
+.lead{max-width:70ch;margin:var(--s2) 0 var(--s4);color:var(--text-2)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin:var(--s3) 0}
+button,select,input{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+button.active{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+input[type=number]{width:110px;cursor:text}
+svg{display:block;width:100%;height:auto;max-width:100%}
+.wire{fill:none;stroke:var(--border-strong);stroke-width:2.5;transition:stroke var(--t) var(--ease-out)}
+.wire.on{stroke:var(--brand)}
+.gate{fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.5}
+.pin{cursor:pointer}
+.pin circle{fill:var(--surface-2);stroke:var(--border-strong);stroke-width:2;transition:fill var(--t) var(--ease-out),stroke var(--t) var(--ease-out)}
+.pin.on circle,.val.on circle{fill:var(--brand);stroke:var(--brand)}
+.pin text,.val text{font-size:12px;fill:var(--text-2)}
+.pin text.v,.val text.v{font-weight:700;fill:var(--text)}
+.pin.on text.v,.val.on text.v{fill:#fff}
+.val circle{fill:var(--surface-2);stroke:var(--border-strong);stroke-width:2;transition:fill var(--t) var(--ease-out)}
+.node-label{font-size:10px;fill:var(--text-3)}
+.bits{display:flex;gap:4px;flex-wrap:nowrap}
+.bit{width:34px;height:40px;display:grid;place-items:center;border-radius:var(--r-sm);border:1px solid var(--border-strong);background:var(--surface-2);font:600 15px var(--mono);cursor:pointer;user-select:none;transition:background var(--t) var(--ease-out),color var(--t) var(--ease-out)}
+.bit.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.bit.static{cursor:default}
+.bit.carry{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+.scroll{overflow-x:auto;padding-bottom:var(--s2)}
+.grid2{display:grid;grid-template-columns:1fr;gap:var(--s5)}
+@media(min-width:900px){.grid2{grid-template-columns:1fr 1fr}}
+.num{font:600 var(--fs-lg) var(--mono)}
+table{border-collapse:collapse}td,th{padding:4px 10px;text-align:center;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:var(--fs-sm)}
+th{color:var(--text-3);font-weight:600}
+.wave{fill:none;stroke:var(--brand);stroke-width:2.5;stroke-linejoin:round}
+.wavelabel{font-size:12px;fill:var(--text-2)}
+.line{font:var(--fs-sm) var(--mono);padding:3px 10px;border-radius:var(--r-sm);color:var(--text-2);border-left:3px solid transparent;transition:background var(--t) var(--ease-out)}
+.line.now{background:var(--brand-soft);color:var(--text);border-left-color:var(--brand);font-weight:600}
+.line .ix{color:var(--text-3);display:inline-block;width:2.2em}
+.reg{min-width:104px;padding:var(--s3);border:1px solid var(--border);border-radius:var(--r);background:var(--surface-2);transition:background var(--t) var(--ease-out),border-color var(--t) var(--ease-out)}
+.reg.changed{border-color:var(--brand);background:var(--brand-soft)}
+.reg b{display:block;font:650 var(--fs-xl) var(--mono)}
+.reg span{font-size:var(--fs-xs);color:var(--text-3)}
+.listing{max-height:340px;overflow-y:auto}
+pre.high{font:var(--fs-sm)/1.5 var(--mono);background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r);padding:var(--s3);margin:var(--s2) 0 var(--s4);overflow-x:auto;color:var(--text)}
+.gn-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5);margin-bottom:var(--s4)}
+@media(min-width:900px){.gn-grid{grid-template-columns:240px 144px minmax(0,1fr)}}
+#gn-draw{width:240px;max-width:100%;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair;margin-top:var(--s2)}
+#gn-seen{width:144px;height:144px;image-rendering:pixelated;border:1px solid var(--border);border-radius:var(--r-sm);margin-top:var(--s2)}
+#gn-carpet{width:100%;min-width:560px;height:auto;image-rendering:pixelated;border-radius:var(--r-sm);margin-top:var(--s2)}
+.gn-collect{margin-bottom:var(--s4);padding-top:var(--s3);border-top:1px solid var(--border)}
+#gn-labels button{min-width:40px;font-family:var(--mono)}
+.gn-answer{font:650 64px/1 var(--mono);color:var(--brand-ink);margin:var(--s2) 0 var(--s3)}
+.gn-bar{display:grid;grid-template-columns:1.2em minmax(0,1fr) 2.6em;gap:var(--s2);align-items:center;font:var(--fs-sm) var(--mono);color:var(--text-2);margin:2px 0}
+.gn-bar i{display:block;height:8px;border-radius:4px;background:var(--border-strong);transform-origin:left;transition:transform var(--t) var(--ease-out),background-color var(--t) var(--ease-out)}
+.gn-bar.win{color:var(--text);font-weight:600}.gn-bar.win i{background:var(--brand)}
+.gn-bar span:last-child{text-align:right}
+.grid-line{stroke:var(--border);stroke-width:1}
+</style>
+</head>
+<body>
+<header class="rein">
+  <h1 class="logo"><b>Nand2Net</b> Labor</h1>
+  <span class="chip ok">läuft lokal</span>
+  <span class="mute">Alles hier besteht nur aus NAND-Gattern. Zeichne, klicke auf Kreise und Bits.</span>
+  <span><a href="einfach.html" style="color:var(--brand-ink)">Einfach erklärt</a> · <a href="roentgen.html" style="color:var(--brand-ink)">Röntgenblick durch alle Gatter</a> · <a href="training.html" style="color:var(--brand-ink)">Training zum Zuschauen</a> · <a href="detektiv.html" style="color:var(--brand-ink)">Detektiv</a> · <a href="kosmos.html" style="color:var(--brand-ink)">Kosmos (3D)</a> · <a href="soc.html" style="color:var(--brand-ink)">Prozessor fragt die KI</a> · <a href="rechner.html" style="color:var(--brand-ink)">Handschrift-Rechner</a> · <a href="werkstatt.html" style="color:var(--brand-ink)">Werkstatt</a> · <a href="chip.html" style="color:var(--brand-ink)">Der Chip (Blender)</a> · <a href="index.html" style="color:var(--brand-ink)">Chip live</a></span>
+</header>
+<main>
+  <section class="card rein" style="--i:0" id="gn">
+    <span class="label">Neu · KI aus Gattern</span>
+    <h2>Diese KI ist ein Schaltplan</h2>
+    <p class="lead">Zeichne eine Ziffer von 0 bis 9. Die Schaltung darunter besteht nur aus NAND-Gattern. Sie wurde trainiert wie ein neuronales Netz und danach in Gatter übersetzt. Jeder Punkt im Teppich ist ein Gatter, hell bedeutet 1.</p>
+    <div class="gn-grid">
+      <div>
+        <span class="label">Zeichenfläche</span>
+        <canvas id="gn-draw" width="240" height="240" aria-label="Zeichenfläche für eine Ziffer"></canvas>
+        <div class="row"><button id="gn-clear">Löschen</button><span class="mute" id="gn-hint"></span></div>
+      </div>
+      <div>
+        <span class="label">Das sieht die Schaltung (144 Bits)</span>
+        <canvas id="gn-seen" width="144" height="144" aria-label="Verkleinerte Ziffer"></canvas>
+      </div>
+      <div class="gn-result">
+        <span class="label">Antwort der Schaltung</span>
+        <div id="gn-answer" class="gn-answer">–</div>
+        <div id="gn-bars"></div>
+      </div>
+    </div>
+    <div class="gn-collect">
+      <span class="label">Deine Handschrift messen</span>
+      <p class="mute" style="max-width:70ch;margin:var(--s1) 0 var(--s2)">Zeichne eine Ziffer und klicke dann auf die Ziffer, die du gemeint hast. So entsteht dein eigener Testsatz. Er bleibt in diesem Browser gespeichert.</p>
+      <div class="row" id="gn-labels"></div>
+      <div class="row"><span id="gn-own" class="mute"></span><button id="gn-save">Als Datei sichern</button><button id="gn-wipe">Testsatz leeren</button></div>
+    </div>
+    <span class="label">Gatter-Teppich</span>
+    <div class="scroll"><canvas id="gn-carpet" aria-label="Zustand aller Gatter"></canvas></div>
+    <p class="mute" id="gn-facts" style="font-size:var(--fs-sm);max-width:70ch"></p>
+  </section>
+  <section class="card rein" style="--i:1">
+    <span class="label">1 · Gatter</span>
+    <h2>Aus NAND wird alles</h2>
+    <p class="lead">Wähle ein Gatter. Jede Einheit im Bild ist ein NAND. Klicke links auf einen Eingang und sieh, wie das Signal durch die Gatter läuft. Blau bedeutet 1, grau bedeutet 0.</p>
+    <div class="row" id="gate-tabs"></div>
+    <div id="gate-view"></div>
+    <div id="gate-table" class="scroll"></div>
+  </section>
+
+  <section class="card rein" style="--i:2">
+    <span class="label">2 · Addierer</span>
+    <h2>Rechnen mit Schaltern</h2>
+    <p class="lead">Acht Bits, wie in einem kleinen Prozessor. Klicke die Bits von A und B an. Die orangen Felder zeigen den Übertrag, der von rechts nach links weiterwandert (Ripple-Carry).</p>
+    <div class="scroll" id="adder"></div>
+  </section>
+
+  <section class="card rein" style="--i:3">
+    <span class="label">3 · Rechenwerk (ALU)</span>
+    <h2>Eine Schaltung, vierzehn Rechnungen</h2>
+    <p class="lead">Die ALU bekommt zwei 16-Bit-Zahlen und sechs Steuerbits. Je nach Steuerbits rechnet sie etwas anderes. Zwei Meldungen zeigen, ob das Ergebnis null oder negativ ist.</p>
+    <div class="row">
+      <label>x <input type="number" id="alu-x" value="25" min="-32768" max="32767"></label>
+      <label>y <input type="number" id="alu-y" value="17" min="-32768" max="32767"></label>
+      <select id="alu-op"></select>
+    </div>
+    <div class="scroll" id="alu-out"></div>
+  </section>
+
+  <section class="card rein" style="--i:4">
+    <span class="label">4 · Speicher</span>
+    <h2>Ein Bit, das sich etwas merkt</h2>
+    <p class="lead">Zwei Latches hintereinander ergeben ein Flip-Flop. Ändere D und schalte den Takt. Der Ausgang Q ändert sich nur, wenn der Takt von 0 auf 1 steigt.</p>
+    <div class="row">
+      <button id="ff-d">D umschalten</button>
+      <button id="ff-clk">Takt umschalten</button>
+      <button id="ff-reset">Zurücksetzen</button>
+      <span id="ff-state" class="mute"></span>
+    </div>
+    <div id="ff-wave"></div>
+  </section>
+  <section class="card rein" style="--i:5">
+    <span class="label">5 · Prozessor</span>
+    <h2>Ein Programm läuft auf deinem Computer</h2>
+    <p class="lead">Das ist der aufgezeichnete Lauf eines echten Programms auf der N2-CPU aus diesem Projekt. Die ersten drei Programme sind in der eigenen Sprache geschrieben, der Compiler hat sie in Maschinenbefehle übersetzt. Gehe Schritt für Schritt oder drücke Abspielen: Die markierte Zeile ist der Befehl, auf den der Programmzähler zeigt. Register und Speicher ändern sich genau so, wie die CPU es berechnet hat.</p>
+    <div class="row" id="cpu-controls"></div>
+    <div class="grid2">
+      <div>
+        <div id="cpu-high"></div>
+        <span class="label">Maschinenbefehle</span><div id="cpu-listing" class="scroll listing"></div>
+      </div>
+      <div>
+        <span class="label">Register</span><div id="cpu-regs" class="row"></div>
+        <span class="label">Speicher (nur Zellen mit Inhalt)</span><div id="cpu-mem" class="row"></div>
+        <div class="row" id="cpu-info"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="logic.js"></script>
+<script src="traces.js"></script>
+<script src="gatenet.js"></script>
+<script src="gatenet-logic.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+
+/* ---------- 1. Gatter ---------- */
+let gateName = "XOR";
+let gateInputs = {};
+function drawGate() {
+  const net = NETLISTS[gateName];
+  net.inputs.forEach((n) => { if (!(n in gateInputs)) gateInputs[n] = 0; });
+  const v = evalNetlist(net, gateInputs);
+  const depth = {};
+  net.inputs.forEach((n) => (depth[n] = 0));
+  net.nodes.forEach(([id, a, b]) => (depth[id] = 1 + Math.max(depth[a], depth[b])));
+  const maxD = Math.max(...Object.values(depth));
+  const layers = {};
+  Object.entries(depth).forEach(([id, d]) => (layers[d] = layers[d] || []).push(id));
+  const X0 = 50, DX = 150, rowH = 80, W = X0 + maxD * DX + 150;
+  const H = Math.max(...Object.values(layers).map((l) => l.length)) * rowH + 30;
+  const pos = {};
+  Object.entries(layers).forEach(([d, ids]) => {
+    const total = ids.length * rowH, off = (H - total) / 2 + rowH / 2;
+    ids.forEach((id, i) => (pos[id] = { x: X0 + d * DX, y: off + i * rowH }));
+  });
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Schaltplan " + gateName });
+  const outs = [].concat(net.out);
+  // wires first
+  net.nodes.forEach(([id, a, b]) => {
+    [[a, -9], [b, 9]].forEach(([src, dy]) => {
+      const s = pos[src], d = pos[id];
+      const sx = s.x + (depth[src] === 0 ? 14 : 36), sy = s.y, dx = d.x - 22, dyy = d.y + dy;
+      const mx = (sx + dx) / 2;
+      el("path", { class: "wire" + (v[src] ? " on" : ""), d: `M${sx},${sy} C${mx},${sy} ${mx},${dyy} ${dx},${dyy}` }, svg);
+    });
+  });
+  // gates
+  net.nodes.forEach(([id]) => {
+    const p = pos[id];
+    el("path", { class: "gate", d: `M${p.x - 22},${p.y - 20} h24 a20,20 0 0 1 0,40 h-24 z` }, svg);
+    el("circle", { cx: p.x + 46, cy: p.y, r: 4, class: "gate" }, svg);
+    const t = el("text", { x: p.x - 4, y: p.y + 4, "text-anchor": "middle", class: "node-label" }, svg);
+    t.textContent = "NAND";
+  });
+  // outputs of nodes: short wire to the right, coloured by value
+  net.nodes.forEach(([id]) => {
+    const p = pos[id];
+    if (outs.includes(id)) {
+      el("path", { class: "wire" + (v[id] ? " on" : ""), d: `M${p.x + 50},${p.y} h${40}` }, svg);
+      const g = el("g", { class: "val" + (v[id] ? " on" : "") }, svg);
+      el("circle", { cx: p.x + 108, cy: p.y, r: 15 }, g);
+      el("text", { x: p.x + 108, y: p.y + 4, "text-anchor": "middle", class: "v" }, g).textContent = v[id];
+      el("text", { x: p.x + 108, y: p.y + 32, "text-anchor": "middle" }, g).textContent = id.startsWith("n") ? "Y" : id;
+    }
+  });
+  // input pins
+  net.inputs.forEach((n) => {
+    const p = pos[n];
+    const g = el("g", { class: "pin" + (v[n] ? " on" : ""), tabindex: 0, role: "button", "aria-label": `Eingang ${n}, Wert ${v[n]}` }, svg);
+    el("circle", { cx: p.x, cy: p.y, r: 15 }, g);
+    el("text", { x: p.x, y: p.y + 4, "text-anchor": "middle", class: "v" }, g).textContent = v[n];
+    el("text", { x: p.x, y: p.y - 22, "text-anchor": "middle" }, g).textContent = n;
+    const toggle = () => { gateInputs[n] ^= 1; drawGate(); };
+    g.addEventListener("click", toggle);
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+  });
+  const host = $("#gate-view");
+  host.replaceChildren(svg);
+  // truth table
+  const combos = [...Array(2 ** net.inputs.length).keys()];
+  const head = net.inputs.concat(outs.map((o) => (o.startsWith("n") ? "Y" : o)));
+  const rows = combos.map((c) => {
+    const inp = {};
+    net.inputs.forEach((n, i) => (inp[n] = (c >> (net.inputs.length - 1 - i)) & 1));
+    const r = evalNetlist(net, inp);
+    const active = net.inputs.every((n) => inp[n] === gateInputs[n]);
+    return `<tr style="${active ? "background:var(--brand-soft)" : ""}">${net.inputs.map((n) => `<td>${inp[n]}</td>`).join("")}${outs.map((o) => `<td><b>${r[o]}</b></td>`).join("")}</tr>`;
+  });
+  $("#gate-table").innerHTML = `<table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.join("")}</table>
+  <p class="mute" style="font-size:var(--fs-sm)">${net.nodes.length} NAND-Gatter. Die markierte Zeile ist dein aktueller Zustand.</p>`;
+}
+function buildTabs() {
+  const host = $("#gate-tabs");
+  host.replaceChildren();
+  Object.keys(NETLISTS).forEach((n) => {
+    const b = document.createElement("button");
+    b.textContent = n;
+    b.className = n === gateName ? "active" : "";
+    b.onclick = () => { gateName = n; gateInputs = {}; buildTabs(); drawGate(); };
+    host.appendChild(b);
+  });
+}
+
+/* ---------- 2. Addierer ---------- */
+const adder = { a: [0, 1, 0, 1, 1, 0, 1, 1], b: [0, 0, 1, 1, 0, 1, 1, 1] }; // index 0 = highest bit (shown left)
+function drawAdder() {
+  const W = 8;
+  const a = adder.a.slice().reverse(), b = adder.b.slice().reverse(); // LSB first for the logic
+  const sum = [], carries = [0];
+  for (let i = 0; i < W; i++) {
+    const [s, c] = fullAdder(a[i], b[i], carries[i]);
+    sum.push(s); carries.push(c);
+  }
+  const disp = (arr) => arr.slice().reverse();
+  const val = (arr) => arr.reduce((n, x, i) => n + x * 2 ** i, 0);
+  const cell = (cls, txt, i, row) => `<div class="bit ${cls}" ${row ? `data-row="${row}" data-i="${i}"` : ""}>${txt}</div>`;
+  const carryRow = disp(carries.slice(0, W)); // carry INTO each column
+  $("#adder").innerHTML = `
+    <div class="row mute" style="font-size:var(--fs-sm)">Übertrag in die Spalte</div>
+    <div class="bits">${carryRow.map((c) => cell(c ? "carry" : "static", c, 0)).join("")}</div>
+    <div class="row"><span class="num">A</span><span class="mute">= ${val(a)}</span></div>
+    <div class="bits">${adder.a.map((x, i) => cell(x ? "on" : "", x, i, "a")).join("")}</div>
+    <div class="row"><span class="num">B</span><span class="mute">= ${val(b)}</span></div>
+    <div class="bits">${adder.b.map((x, i) => cell(x ? "on" : "", x, i, "b")).join("")}</div>
+    <div class="row"><span class="num">A + B</span><span class="mute">= ${val(sum)}</span>
+      ${carries[W] ? '<span class="chip warn">Überlauf: das neunte Bit geht verloren</span>' : '<span class="chip ok">passt in 8 Bit</span>'}</div>
+    <div class="bits">${disp(sum).map((x) => cell(x ? "on static" : "static", x, 0)).join("")}</div>`;
+  document.querySelectorAll("#adder .bit[data-row]").forEach((c) => {
+    c.onclick = () => { adder[c.dataset.row][+c.dataset.i] ^= 1; drawAdder(); };
+  });
+}
+
+/* ---------- 3. ALU ---------- */
+function drawAlu() {
+  const x = Math.max(-32768, Math.min(32767, parseInt($("#alu-x").value || "0", 10)));
+  const y = Math.max(-32768, Math.min(32767, parseInt($("#alu-y").value || "0", 10)));
+  const op = $("#alu-op").value;
+  const ctrl = OPS[op];
+  const [out, zr, ng] = alu(toBits(x), toBits(y), ...ctrl);
+  const grp = (bits) => bits.slice().reverse().join("").replace(/(.{4})(?=.)/g, "$1 ");
+  $("#alu-out").innerHTML = `
+    <table><tr><th>zx</th><th>nx</th><th>zy</th><th>ny</th><th>f</th><th>no</th></tr><tr>${ctrl.map((c) => `<td><b>${c}</b></td>`).join("")}</tr></table>
+    <div class="row"><span class="num">${op}</span><span class="num" style="color:var(--brand-ink)">= ${fromBits(out)}</span></div>
+    <div class="row mute" style="font-family:var(--mono)">x ${grp(toBits(x))}<br>y ${grp(toBits(y))}<br>= ${grp(out)}</div>
+    <div class="row"><span class="chip ${zr ? "ok" : ""}">${zr ? "Ergebnis ist null" : "nicht null"}</span><span class="chip ${ng ? "warn" : ""}">${ng ? "Ergebnis ist negativ" : "nicht negativ"}</span></div>`;
+}
+
+/* ---------- 4. Flip-Flop ---------- */
+let ff, hist, clk, d;
+function ffReset() {
+  ff = { master: new DLatch(), slave: new DLatch() };
+  clk = 0; d = 0; hist = [];
+  ffStep();
+}
+function ffStep() {
+  ff.master.update(d, not_(clk));
+  ff.slave.update(ff.master.q, clk);
+  hist.push({ clk, d, m: ff.master.q, q: ff.slave.q });
+  if (hist.length > 20) hist.shift();
+  drawFF();
+}
+function drawFF() {
+  const rows = [["Takt", "clk", 0], ["D", "d", 1], ["Master", "m", 2], ["Q", "q", 3]];
+  const colW = 34, left = 70, rowH = 48, W = left + 20 * colW + 10, H = rows.length * rowH + 10;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Zeitdiagramm" });
+  for (let i = 0; i <= 20; i++) el("line", { x1: left + i * colW, y1: 0, x2: left + i * colW, y2: H, class: "grid-line" }, svg);
+  rows.forEach(([name, key, r]) => {
+    const y0 = r * rowH + 8, hi = y0 + 4, lo = y0 + 30;
+    el("text", { x: 4, y: y0 + 22, class: "wavelabel" }, svg).textContent = name;
+    let path = "";
+    hist.forEach((s, i) => {
+      const y = s[key] ? hi : lo, x = left + i * colW;
+      path += (i === 0 ? `M${x},${y}` : ` L${x},${hist[i - 1][key] ? hi : lo} L${x},${y}`) + ` L${x + colW},${y}`;
+    });
+    el("path", { d: path, class: "wave" }, svg);
+  });
+  $("#ff-wave").replaceChildren(svg);
+  const last = hist[hist.length - 1];
+  $("#ff-state").textContent = `Takt ${last.clk}, D ${last.d}, Q ${last.q}`;
+}
+
+/* ---------- 5. Prozessor ---------- */
+let trace = null, tname = Object.keys(window.TRACES)[0], ti = 0, timer = null;
+function cpuControls() {
+  const host = $("#cpu-controls");
+  host.replaceChildren();
+  const sel = document.createElement("select");
+  Object.entries(TRACES).forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t.title; sel.appendChild(o); });
+  sel.value = tname;
+  sel.onchange = () => { tname = sel.value; ti = 0; stopPlay(); drawCpu(); };
+  host.appendChild(sel);
+  [["Zurück", () => { ti = Math.max(0, ti - 1); drawCpu(); }], ["Schritt", () => { ti = Math.min(trace.states.length - 1, ti + 1); drawCpu(); }],
+   ["Abspielen", togglePlay], ["Von vorn", () => { ti = 0; stopPlay(); drawCpu(); }]].forEach(([t, fn], i) => {
+    const b = document.createElement("button"); b.textContent = t; b.onclick = fn; if (i === 2) b.id = "cpu-play"; host.appendChild(b);
+  });
+}
+function stopPlay() { if (timer) { clearInterval(timer); timer = null; } const b = $("#cpu-play"); if (b) b.textContent = "Abspielen"; }
+function togglePlay() {
+  if (timer) { stopPlay(); return; }
+  $("#cpu-play").textContent = "Pause";
+  timer = setInterval(() => { if (ti >= trace.states.length - 1) { stopPlay(); return; } ti++; drawCpu(); }, Math.max(25, Math.min(450, 30000 / trace.states.length)));
+}
+function drawCpu() {
+  trace = TRACES[tname];
+  const st = trace.states[ti], prev = trace.states[Math.max(0, ti - 1)];
+  const last = ti === trace.states.length - 1;
+  $("#cpu-listing").innerHTML = trace.source.map((t, i) => `<div class="line ${i === st.pc && !last ? "now" : ""}"><span class="ix">${i}</span>${t}</div>`).join("");
+  const hi = $("#cpu-high");
+  if (hi.dataset.name !== tname) {
+    hi.dataset.name = tname;
+    hi.replaceChildren();
+    if (trace.high) {
+      const l = document.createElement("span"); l.className = "label"; l.textContent = "Dein Programm (N2-Sprache), vom Compiler übersetzt";
+      const pre = document.createElement("pre"); pre.className = "high"; pre.textContent = trace.high.trim();
+      hi.append(l, pre);
+    }
+  }
+  const now = document.querySelector("#cpu-listing .line.now");
+  if (now) { const box = $("#cpu-listing"); box.scrollTop = now.offsetTop - box.offsetTop - 120; }
+  $("#cpu-regs").innerHTML = st.regs.map((v, i) => `<div class="reg ${v !== prev.regs[i] ? "changed" : ""}"><span>r${i}</span><b>${v}</b></div>`).join("");
+  const cells = Object.entries(st.mem);
+  $("#cpu-mem").innerHTML = cells.length ? cells.map(([a, v]) => `<div class="reg ${prev.mem[a] !== v ? "changed" : ""}"><span>Adresse ${a}</span><b>${v}</b></div>`).join("") : '<span class="mute">noch leer</span>';
+  $("#cpu-info").innerHTML = `<span class="chip ${last ? "ok" : "run"}">${last ? "angehalten (HALT)" : "läuft"}</span><span class="mute">Takt ${ti} von ${trace.states.length - 1}, Programmzähler ${st.pc}</span>`;
+}
+
+/* ---------- KI aus Gattern ---------- */
+(function gatenetLab() {
+  const net = window.GATENET, draw = $("#gn-draw"), ctx = draw.getContext("2d", { willReadFrequently: true });
+  const seen = $("#gn-seen").getContext("2d"), carpet = $("#gn-carpet"), cctx = carpet.getContext("2d");
+  const COLS = 208, CELL = 4, rows = Math.ceil(net.a.length / COLS);
+  carpet.width = COLS * CELL; carpet.height = rows * CELL;
+  const css = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+  const de = (n) => n.toLocaleString("de-DE");
+  let last = null, drawing = false, result = null, raf = 0, done = 0, empty = true;
+  ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = 20;
+
+  function paintCarpet(upTo) {
+    const on = css("--brand"), onHead = css("--text-2"), off = css("--surface-2");
+    cctx.fillStyle = off; cctx.fillRect(0, 0, carpet.width, carpet.height);
+    if (!result) return;
+    const first = 2 + net.inputs, n = Math.min(net.a.length, upTo);
+    for (let pass = 0; pass < 2; pass++) {
+      cctx.fillStyle = pass ? onHead : on;
+      const from = pass ? net.learned : 0, to = pass ? n : Math.min(n, net.learned);
+      for (let i = from; i < to; i++) if (result.values[first + i]) cctx.fillRect((i % COLS) * CELL, Math.floor(i / COLS) * CELL, CELL - 1, CELL - 1);
+    }
+  }
+  function bars() {
+    const host = $("#gn-bars");
+    if (!host.children.length) host.innerHTML = Array.from({ length: 10 }, (_, k) => `<div class="gn-bar"><span>${k}</span><i></i><span></span></div>`).join("");
+    [...host.children].forEach((row, k) => {
+      const c = result ? result.counts[k] : 0;
+      row.classList.toggle("win", !!result && k === result.winner);
+      row.children[1].style.transform = `scaleX(${Math.max(0.01, c / net.group)})`;
+      row.children[2].textContent = result ? c : "";
+    });
+  }
+  function update() {
+    const img = ctx.getImageData(0, 0, draw.width, draw.height).data;
+    const gray = new Float32Array(draw.width * draw.height);
+    for (let i = 0; i < gray.length; i++) gray[i] = img[i * 4 + 3];
+    const bits = empty ? null : normalise(gray, draw.width, draw.height);
+    seen.fillStyle = css("--surface-2"); seen.fillRect(0, 0, 144, 144);
+    result = bits ? runCircuit(net, bits) : null; currentBits = bits;
+    if (bits) { seen.fillStyle = css("--text"); bits.forEach((b, i) => { if (b) seen.fillRect((i % 12) * 12, Math.floor(i / 12) * 12, 11, 11); }); }
+    $("#gn-answer").textContent = result ? result.winner : "–";
+    $("#gn-hint").textContent = result ? "" : "Noch nichts gezeichnet. Zeichne groß und mit einem Strich.";
+    bars();
+    cancelAnimationFrame(raf);
+    clearTimeout(done);
+    if (!result || matchMedia("(prefers-reduced-motion: reduce)").matches) { paintCarpet(Infinity); return; }
+    const start = performance.now();
+    const tick = (now) => { const t = Math.min(1, (now - start) / 500); paintCarpet(Math.ceil(t * net.a.length)); if (t < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    clearTimeout(done); done = setTimeout(() => { cancelAnimationFrame(raf); paintCarpet(Infinity); }, 650);   // also finishes when the tab is in the background
+  }
+  const pos = (e) => { const r = draw.getBoundingClientRect(); return [(e.clientX - r.left) * draw.width / r.width, (e.clientY - r.top) * draw.height / r.height]; };
+  function stroke(points) {
+    ctx.strokeStyle = css("--text"); ctx.beginPath(); ctx.moveTo(...points[0]);
+    points.slice(1).forEach((p) => ctx.lineTo(...p)); if (points.length === 1) ctx.lineTo(points[0][0] + 0.1, points[0][1]); ctx.stroke(); empty = false;
+  }
+  draw.addEventListener("pointerdown", (e) => { if (example) { ctx.clearRect(0, 0, draw.width, draw.height); example = false; } drawing = true; last = pos(e); draw.setPointerCapture(e.pointerId); stroke([last]); });
+  draw.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pos(e); stroke([last, p]); last = p; });
+  const end = () => { if (drawing) { drawing = false; update(); } };
+  draw.addEventListener("pointerup", end); draw.addEventListener("pointercancel", end);
+  $("#gn-clear").onclick = () => { ctx.clearRect(0, 0, draw.width, draw.height); empty = true; example = false; update(); };
+  $("#gn-facts").textContent = `${de(net.a.length)} NAND-Gatter. Die ersten ${de(net.learned)} sind gelernt (blau), der Rest zählt die Stimmen je Ziffer und sucht die größte Zahl (grau). ` +
+    `Im Test erkennt sie ${String(net.accuracy_hand).replace(".", ",")} % von ${de(net.tested_hand)} handgeschriebenen Ziffern (MNIST) und ${String(net.accuracy_fonts).replace(".", ",")} % von ${de(net.tested_fonts)} Ziffern aus Druckschriften, die sie nie gesehen hat.`;
+  // ---- own test set: labelled drawings, kept in localStorage ----
+  const KEY = "nand2net-own-digits";
+  let own = []; try { own = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { own = []; }
+  let currentBits = null, example = true;
+  function ownStatus() {
+    if (!own.length) { $("#gn-own").textContent = "Noch keine eigene Ziffer gespeichert."; return; }
+    const right = own.filter((d) => runCircuit(net, d.bits).winner === d.label).length;
+    $("#gn-own").textContent = `${own.length} eigene Ziffern, davon ${right} richtig erkannt (${Math.round(100 * right / own.length)} %).`;
+  }
+  $("#gn-labels").innerHTML = Array.from({ length: 10 }, (_, k) => `<button data-k="${k}" aria-label="Gemeint war ${k}">${k}</button>`).join("");
+  $("#gn-labels").addEventListener("click", (e) => {
+    const k = e.target.dataset.k;
+    if (k === undefined) return;
+    if (!result || example) { $("#gn-hint").textContent = "Zeichne zuerst selbst eine Ziffer."; return; }
+    own.push({ label: +k, bits: Array.from(currentBits) });
+    localStorage.setItem(KEY, JSON.stringify(own));
+    ctx.clearRect(0, 0, draw.width, draw.height); empty = true; update(); ownStatus();
+  });
+  $("#gn-save").onclick = () => {
+    if (!own.length) { $("#gn-hint").textContent = "Der Testsatz ist noch leer."; return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(own)], { type: "application/json" }));
+    a.download = "eigene-ziffern.json"; a.click(); URL.revokeObjectURL(a.href);
+  };
+  $("#gn-wipe").onclick = () => { if (own.length && wipeArmed) { own = []; localStorage.removeItem(KEY); wipeArmed = false; $("#gn-wipe").textContent = "Testsatz leeren"; ownStatus(); } else if (own.length) { wipeArmed = true; $("#gn-wipe").textContent = "Wirklich leeren? Nochmal klicken"; } };
+  let wipeArmed = false;
+  ownStatus();
+  stroke([[70, 60], [170, 60], [110, 190]]);      // start example: a seven
+  update();
+})();
+
+/* ---------- Start ---------- */
+const sel = $("#alu-op");
+Object.keys(OPS).forEach((o) => { const opt = document.createElement("option"); opt.value = o; opt.textContent = o; sel.appendChild(opt); });
+sel.value = "x + y";
+["#alu-x", "#alu-y"].forEach((s) => $(s).addEventListener("input", drawAlu));
+sel.addEventListener("change", drawAlu);
+$("#ff-d").onclick = () => { d ^= 1; ffStep(); };
+$("#ff-clk").onclick = () => { clk ^= 1; ffStep(); };
+$("#ff-reset").onclick = ffReset;
+buildTabs(); drawGate(); drawAdder(); drawAlu(); ffReset(); cpuControls(); drawCpu();
+</script>
+</body>
+</html>
