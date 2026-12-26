@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trainiere deinen eigenen KI-Chip · Nand2Net</title>
+<meta name="description" content="Zeichne ein paar Formen, trainiere eine KI aus Logikgattern und sieh zu, wie daraus eine echte Chip-Schaltung aus NAND-Gattern wird.">
+<style>
+/* Designsprache Alex: Tokens (Stand 15.11.2026) */
+:root{--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e2e5ea;--border-strong:#cfd4dc;--text:#111418;--text-2:#4a5260;--text-3:#7a8392;
+--run:#2f6fed;--run-bg:#eaf1ff;--ok:#14804a;--ok-bg:#e6f5ec;--warn:#b26a00;--warn-bg:#fdf3e2;--bad:#c0362c;--bad-bg:#fdecea;--idle:#7a8392;--idle-bg:#f0f2f5;
+--brand:#2f6fed;--brand-ink:#1d4fc4;--brand-soft:#eaf1ff;--r-sm:6px;--r:10px;--r-lg:14px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+--fs-xs:12px;--fs-sm:13px;--fs:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;--ease-out:cubic-bezier(.16,1,.3,1);--t-fast:120ms;--t:240ms;--t-slow:520ms;--stagger:45ms;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0b0d10;--surface:#121519;--surface-2:#181c21;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--text:#e9ecf1;--text-2:#a9b1be;--text-3:#7d8696;
+--run:#6b9bff;--run-bg:#17233d;--ok:#4cc38a;--ok-bg:#122a1f;--warn:#f0b35a;--warn-bg:#2e2412;--bad:#ff7a6e;--bad-bg:#331a18;--idle:#7d8696;--idle-bg:#1c212a;--brand:#6b9bff;--brand-ink:#9dbcff;--brand-soft:#17233d;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+h1{font-size:var(--fs-lg);font-weight:650;letter-spacing:-.01em;margin:0}
+h2{font-size:var(--fs-md);font-weight:600;margin:0}
+.label{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mute{color:var(--text-2)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-xs);font-weight:600;background:var(--idle-bg);color:var(--idle);white-space:nowrap}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.run{background:var(--run-bg);color:var(--run)}.chip.bad{background:var(--bad-bg);color:var(--bad)}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes einblenden{from{opacity:0}to{opacity:1}}
+.rein{animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Seite */
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3);padding:var(--s5) var(--s4) var(--s3);max-width:1040px;margin:0 auto}
+.logo{font-weight:650}
+.logo b{color:var(--brand-ink)}
+a.back{color:var(--brand-ink);text-decoration:none;font-size:var(--fs-sm)}
+a.back:hover{text-decoration:underline}
+main{max-width:1040px;margin:0 auto;padding:0 var(--s4) var(--s7);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+.step{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s5);min-width:0}
+.step .num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--brand-soft);color:var(--brand-ink);font-weight:700;margin-right:var(--s2);flex:none}
+.step h2{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s2)}
+.step h2 .chip{margin-left:auto}
+.step p{max-width:68ch;color:var(--text-2);margin:var(--s1) 0 var(--s3)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:flex-start}
+.col{display:grid;gap:var(--s2);justify-items:start;min-width:0}
+button{font:inherit;font-size:var(--fs-sm);color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:7px 12px;cursor:pointer;transition:border-color var(--t-fast) var(--ease-out),background-color var(--t-fast) var(--ease-out)}
+button:hover:not(:disabled){border-color:var(--brand)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+:root[data-theme=dark] button.primary{color:#0b0d10}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) button.primary{color:#0b0d10}}
+button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+input[type=text]{font:inherit;font-size:var(--fs);color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:6px 10px;width:100%;min-width:0}
+canvas.pad{width:240px;max-width:100%;aspect-ratio:1;height:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r);touch-action:none;cursor:crosshair;display:block}
+.grid12{display:grid;grid-template-columns:repeat(12,1fr);gap:1px;width:120px}
+.grid12 i{aspect-ratio:1;border-radius:1px;background:var(--surface-2);border:1px solid var(--border)}
+.grid12 i.ink{background:var(--text);border-color:var(--text)}
+/* Klassen */
+.classes{display:grid;gap:var(--s2);margin-bottom:var(--s4)}
+.cls{display:grid;grid-template-columns:auto minmax(110px,180px) minmax(0,1fr) auto;gap:var(--s3);align-items:center;padding:var(--s2) var(--s3);border:1px solid var(--border);border-radius:var(--r);background:var(--surface);cursor:pointer;transition:border-color var(--t) var(--ease-out),background-color var(--t) var(--ease-out)}
+.cls.on{border-color:var(--brand);background:var(--brand-soft)}
+.cls input[type=radio]{accent-color:var(--brand);width:16px;height:16px;margin:0}
+.thumbs{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.thumb{position:relative;padding:0;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface-2);width:30px;height:30px;overflow:hidden;animation:einblenden var(--t) var(--ease-out)}
+.thumb canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.thumb::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;background:rgba(192,54,44,.85);color:#fff;font-weight:700;opacity:0;transition:opacity var(--t-fast)}
+.thumb:hover::after,.thumb:focus-visible::after{opacity:1}
+.count{font:600 var(--fs-sm) var(--mono);color:var(--text-2);white-space:nowrap}
+.count.ok{color:var(--ok)}
+@media (max-width:640px){.cls{grid-template-columns:auto minmax(0,1fr) auto}.cls .thumbs{grid-column:1/-1;order:5}}
+.drawrow{display:flex;flex-wrap:wrap;gap:var(--s4);align-items:flex-start}
+.hint{font-size:var(--fs-sm);color:var(--text-2)}
+/* Training */
+.progress{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;width:100%;max-width:420px}
+.progress i{display:block;height:100%;width:100%;background:var(--run);transform-origin:left;transform:scaleX(0);transition:transform var(--t) var(--ease-out)}
+.trainview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s4);align-items:start;margin-top:var(--s3)}
+@media (max-width:720px){.trainview{grid-template-columns:minmax(0,1fr)}}
+svg.curve{width:100%;max-width:420px;height:110px;display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s3);margin-top:var(--s4)}
+.kpi{border:1px solid var(--border);border-radius:var(--r);padding:var(--s3) var(--s4);background:var(--surface);min-width:0;animation:rein var(--t-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+.kpi b{display:block;font:650 var(--fs-xl)/1.15 var(--font);letter-spacing:-.01em;margin:2px 0}
+.kpi small{color:var(--text-3);font-size:var(--fs-xs)}
+.held{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
+.held figure{margin:0;display:grid;gap:2px;justify-items:center;font-size:var(--fs-xs);color:var(--text-2);max-width:84px;text-align:center}
+.held figure canvas{width:44px;height:44px;border-radius:4px;border:2px solid var(--ok);image-rendering:pixelated}
+.held figure.wrong canvas{border-color:var(--bad)}
+/* Testen */
+.testgrid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:var(--s5);align-items:start}
+@media (max-width:760px){.testgrid{grid-template-columns:minmax(0,1fr)}}
+.answer{font:650 var(--fs-xl)/1.2 var(--font);color:var(--brand-ink);min-height:1.2em;overflow-wrap:anywhere}
+.bar{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) 2.5em;gap:var(--s2);align-items:center;font-size:var(--fs-sm);color:var(--text-2);margin:4px 0;width:100%}
+.bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--border-strong);transform-origin:left;transform:scaleX(.01);transition:transform var(--t) var(--ease-out),background-color var(--t) var(--ease-out)}
+.bar.win{color:var(--text);font-weight:600}.bar.win i{background:var(--brand)}
+.bar span:last-child{text-align:right;font-family:var(--mono)}
+.circuitbox{position:relative;min-width:0;border:1px solid var(--border);border-radius:var(--r);background:var(--surface-2);overflow:hidden}
+.circuitbox canvas{display:block;width:100%;height:340px}
+.zones{display:flex;justify-content:space-between;gap:var(--s2);padding:var(--s2) var(--s3) 0;font-size:var(--fs-xs);color:var(--text-3)}
+.legend{display:flex;flex-wrap:wrap;gap:var(--s3);font-size:var(--fs-xs);color:var(--text-2);margin-top:var(--s2)}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.check{display:flex;gap:var(--s2);align-items:baseline;flex-wrap:wrap;margin-top:var(--s3);font-size:var(--fs-sm);color:var(--text-2)}
+/* Teilen */
+.sharebox{display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center;margin-top:var(--s3);width:100%}
+.sharebox input{flex:1 1 260px;font-family:var(--mono);font-size:var(--fs-xs)}
+pre.code{margin:var(--s3) 0 0;max-height:300px;overflow:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r);padding:var(--s3);font:var(--fs-xs)/1.5 var(--mono);color:var(--text-2);white-space:pre;max-width:100%}
+.banner{border:1px solid var(--brand);background:var(--brand-soft);border-radius:var(--r-lg);padding:var(--s4) var(--s5);display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center;justify-content:space-between}
+.banner.bad{border-color:var(--bad);background:var(--bad-bg)}
+.banner p{margin:0;max-width:62ch}
+.explain p{color:var(--text-2);max-width:68ch;margin:0 0 var(--s2)}
+[hidden]{display:none!important}
+.toast{font-size:var(--fs-sm);color:var(--ok)}
+</style>
+</head>
+<body>
+<header class="rein">
+  <h1><span class="logo">Nand<b>2</b>Net</span> · Trainiere deinen eigenen KI-Chip</h1>
+  <span class="chip ok">läuft komplett in deinem Browser</span>
+  <a class="back" href="labor.html">zurück zum Labor</a>
+</header>
+<main>
+  <div class="banner rein" id="sharedBanner" hidden>
+    <p><b>Diesen Chip hat jemand selbst trainiert.</b> Er ist unten fertig zum Ausprobieren. Zeichne etwas und sieh zu, welche Gatter feuern.</p>
+    <button class="primary" id="ownBtn">Trainiere deinen eigenen</button>
+  </div>
+  <div class="banner bad rein" id="brokenBanner" hidden>
+    <p><b>Dieser Link enthält keinen gültigen Chip.</b> Vielleicht wurde er beim Kopieren abgeschnitten. Du kannst hier direkt deinen eigenen trainieren.</p>
+    <button id="brokenOk">Verstanden</button>
+  </div>
+
+  <section class="step rein" style="--i:1" id="s1">
+    <h2><span class="num">1</span>Zeichne, was dein Chip erkennen soll<span class="chip" id="drawChip">wartet auf Zeichnungen</span></h2>
+    <p>Wähle 2 bis 4 Dinge und gib ihnen Namen. Zeichne jedes mindestens 8 Mal, gern ein bisschen unterschiedlich. Klick auf ein kleines Bild, um es wieder zu löschen. Keine Zeit? Lade das Beispiel mit Herzen, Sternen und Haken.</p>
+    <div class="classes" id="classes" role="radiogroup" aria-label="Klassen"></div>
+    <div class="row" style="margin-bottom:var(--s4)">
+      <button id="addCls">Klasse hinzufügen</button>
+      <button id="delCls">Letzte Klasse entfernen</button>
+      <button id="example">Beispiel laden</button>
+    </div>
+    <div class="drawrow">
+      <canvas class="pad" id="pad" width="240" height="240" aria-label="Zeichenfläche für Trainingsbilder"></canvas>
+      <div class="col">
+        <span class="label">So sieht der Chip es</span>
+        <div class="grid12" id="padGrid" role="img" aria-label="Die Zeichnung als 12 mal 12 Raster"></div>
+        <div class="row">
+          <button class="primary" id="addDrawing" disabled>Zu <span id="targetName">Herz</span> hinzufügen</button>
+          <button id="clearPad">Löschen</button>
+        </div>
+        <span class="hint" id="drawHint">Zeichne mit Maus, Finger oder Stift. Auch mehrere Striche gehen.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="step rein" style="--i:2" id="s2">
+    <h2><span class="num">2</span>Chip trainieren<span class="chip" id="trainChip">bereit, sobald jede Klasse 8 Bilder hat</span></h2>
+    <p>Der Chip besteht aus Logikgattern. Jedes Gatter probiert beim Training alle 16 möglichen Ja-Nein-Regeln für seine zwei Eingänge aus und behält am Ende die beste. Ein Viertel deiner Bilder hält der Browser zurück und prüft damit ehrlich, ob der Chip auch Neues erkennt.</p>
+    <div class="row"><button class="primary" id="trainBtn" disabled>Chip trainieren</button><button id="stopBtn" hidden>Abbrechen</button></div>
+    <div class="trainview" id="trainView" hidden>
+      <div class="col" style="width:100%">
+        <span class="label">Fortschritt</span>
+        <div class="progress"><i id="progBar"></i></div>
+        <span class="hint" id="progText">Runde 0</span>
+      </div>
+      <div class="col" style="width:100%">
+        <span class="label">Fehler beim Training (Loss)</span>
+        <svg class="curve" id="curve" viewBox="0 0 420 110" preserveAspectRatio="none" role="img" aria-label="Verlauf des Fehlers"></svg>
+      </div>
+    </div>
+    <div class="kpis" id="kpis" hidden></div>
+    <div id="heldBox" hidden>
+      <div class="label" style="margin-top:var(--s4)">Zurückgehaltene Bilder, die der Chip nie gesehen hat</div>
+      <div class="held" id="held"></div>
+    </div>
+  </section>
+
+  <section class="step rein" style="--i:3" id="s3">
+    <h2><span class="num">3</span>Teste deinen Chip<span class="chip" id="chipState">noch kein Chip</span></h2>
+    <p id="s3text">Nach dem Training wird jedes Gatter fest und das ganze Netz zu einer Schaltung aus nur einem Bausteintyp, dem NAND-Gatter. Zeichne hier, und der Chip antwortet, während du malst.</p>
+    <div class="testgrid" id="testArea">
+      <div class="col">
+        <canvas class="pad" id="testPad" width="240" height="240" aria-label="Zeichenfläche zum Testen"></canvas>
+        <div class="row"><button id="clearTest">Löschen</button></div>
+        <span class="label" style="margin-top:var(--s2)">Antwort des Chips</span>
+        <div class="answer" id="answer" aria-live="polite">–</div>
+        <div id="bars" style="width:100%"></div>
+      </div>
+      <div class="col" style="width:100%">
+        <span class="label">Die Schaltung: jedes NAND-Gatter ein Punkt, links Eingänge, rechts die Antwort</span>
+        <div class="circuitbox" style="width:100%">
+          <div class="zones"><span>gelernte Gatter</span><span>Stimmen zählen und vergleichen</span></div>
+          <canvas id="circuit" aria-label="Schaltplan des Chips aus NAND-Gattern"></canvas>
+        </div>
+        <div class="legend"><span style="--c:var(--brand)">gibt gerade 1 aus (gelernter Teil)</span><span style="--c:var(--text-2)">gibt gerade 1 aus (Zählwerk)</span><span style="--c:var(--border-strong)">gibt 0 aus oder ruht</span></div>
+        <div class="check" id="check"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="step rein" style="--i:4" id="s4">
+    <h2><span class="num">4</span>Teilen und als Chip exportieren</h2>
+    <p>Der Link enthält deinen ganzen Chip: eine Startzahl für die Verdrahtung und für jedes Gatter seine Regel als Zahl von 0 bis 15. Wer ihn öffnet, kann sofort testen. Als Verilog lässt sich die Schaltung in Chip-Werkzeuge laden oder auf ein FPGA spielen.</p>
+    <div class="row"><button class="primary" id="shareBtn" disabled>Chip teilen</button><button id="verilogBtn" disabled>Als Verilog</button></div>
+    <div class="sharebox" id="shareBox" hidden>
+      <input type="text" id="shareLink" readonly aria-label="Link zu deinem Chip">
+      <button id="copyLink">Link kopieren</button><span class="toast" id="linkToast" aria-live="polite"></span>
+    </div>
+    <div id="verilogBox" hidden>
+      <div class="sharebox"><span class="hint" id="verilogInfo"></span><button id="copyVerilog">Kopieren</button><button id="downloadVerilog">Herunterladen (.v)</button><span class="toast" id="verilogToast" aria-live="polite"></span></div>
+      <pre class="code" id="verilog" tabindex="0" aria-label="Verilog-Quelltext"></pre>
+    </div>
+  </section>
+
+  <section class="step explain rein" style="--i:5">
+    <h2>Was passiert hier?</h2>
+    <p>Du trainierst eine künstliche Intelligenz, die nur aus Logikgattern besteht, ganz ohne Zahlen-Neuronen.</p>
+    <p>Beim Training ist jedes Gatter noch eine weiche Mischung aus allen 16 möglichen Gattertypen, und der Browser schiebt die Mischung Schritt für Schritt in Richtung weniger Fehler, genau wie bei einem neuronalen Netz.</p>
+    <p>Am Ende entscheidet sich jedes Gatter für seinen stärksten Typ, und jede Klasse zählt, wie viele ihrer Gatter „ja“ sagen.</p>
+    <p>Dann übersetzt der Browser alles in eine Schaltung aus NAND-Gattern und prüft, dass sie auf jeder Zeichnung dieselbe Antwort gibt wie das trainierte Netz.</p>
+    <p>So eine Schaltung könnte man als echten Chip fertigen lassen oder heute schon auf ein FPGA laden.</p>
+  </section>
+</main>
+<script src="trainer.js"></script>
+<script>
+"use strict";
+const T = makeTrainer();
+const $ = (s) => document.querySelector(s);
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const de = (n, d = 0) => n.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const MIN_PER_CLASS = 8, DEFAULT_NAMES = ["Herz", "Stern", "Haken", "Kreis"];
+
+// ---------- state ----------
+const state = {
+  classes: [{ name: "Herz", drawings: [] }, { name: "Stern", drawings: [] }, { name: "Haken", drawings: [] }],
+  active: 0,
+  chip: null,         // {spec, nl, layout}
+  shared: false,
+  worker: null,
+};
+
+// ---------- drawing pads (mouse, touch, pen; page does not scroll while drawing) ----------
+function makePad(canvas, onChange) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  let drawing = false, last = null, empty = true, frame = 0;
+  const pos = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height]; };
+  const stroke = (a, b) => {
+    ctx.strokeStyle = css("--text"); ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = 20;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0] + (a === b ? 0.1 : 0), b[1]); ctx.stroke(); empty = false;
+  };
+  const changed = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; onChange(); }); };
+  canvas.addEventListener("pointerdown", (e) => { e.preventDefault(); drawing = true; last = pos(e); canvas.setPointerCapture(e.pointerId); stroke(last, last); changed(); });
+  canvas.addEventListener("pointermove", (e) => { if (!drawing) return; e.preventDefault(); const p = pos(e); stroke(last, p); last = p; changed(); });
+  const end = () => { if (drawing) { drawing = false; changed(); } };
+  canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
+  canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+  canvas.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+  return {
+    clear() { ctx.clearRect(0, 0, canvas.width, canvas.height); empty = true; onChange(); },
+    bits() {
+      if (empty) return null;
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data, gray = new Float32Array(canvas.width * canvas.height);
+      for (let i = 0; i < gray.length; i++) gray[i] = img[i * 4 + 3];
+      return T.normalise(gray, canvas.width, canvas.height);
+    },
+  };
+}
+
+function paintBits(canvas, bits, ink) {
+  canvas.width = canvas.height = 12;
+  const c = canvas.getContext("2d");
+  c.clearRect(0, 0, 12, 12); c.fillStyle = ink || css("--text");
+  for (let i = 0; i < 144; i++) if (bits[i]) c.fillRect(i % 12, Math.floor(i / 12), 1, 1);
+}
+
+// ---------- step 1: classes and drawings ----------
+const padGrid = $("#padGrid");
+padGrid.innerHTML = "<i></i>".repeat(144);
+const pad = makePad($("#pad"), () => {
+  const bits = pad.bits();
+  [...padGrid.children].forEach((c, i) => c.classList.toggle("ink", !!(bits && bits[i])));
+  $("#addDrawing").disabled = !bits;
+});
+
+function renderClasses() {
+  const box = $("#classes");
+  box.textContent = "";
+  state.classes.forEach((cls, c) => {
+    const row = document.createElement("div");
+    row.className = "cls" + (c === state.active ? " on" : "");
+    row.addEventListener("click", (e) => { if (e.target.closest(".thumb") || e.target.tagName === "INPUT" && e.target.type === "text") return; setActive(c); });
+    const radio = document.createElement("input");
+    radio.type = "radio"; radio.name = "cls"; radio.checked = c === state.active; radio.setAttribute("aria-label", "In diese Klasse zeichnen");
+    radio.addEventListener("change", () => setActive(c));
+    const name = document.createElement("input");
+    name.type = "text"; name.value = cls.name; name.maxLength = 16; name.setAttribute("aria-label", `Name der Klasse ${c + 1}`);
+    name.addEventListener("focus", () => setActive(c, true));
+    name.addEventListener("input", () => { cls.name = name.value.replace(/[\u0000-\u001f]/g, ""); updateNames(); });
+    const thumbs = document.createElement("div");
+    thumbs.className = "thumbs";
+    cls.drawings.forEach((bits, k) => {
+      const t = document.createElement("button");
+      t.className = "thumb"; t.title = "Zeichnung löschen"; t.setAttribute("aria-label", `Zeichnung ${k + 1} von ${cls.name || "Klasse " + (c + 1)} löschen`);
+      const cv = document.createElement("canvas"); paintBits(cv, bits); t.appendChild(cv);
+      t.addEventListener("click", (e) => { e.stopPropagation(); cls.drawings.splice(k, 1); renderClasses(); });
+      thumbs.appendChild(t);
+    });
+    const count = document.createElement("span");
+    count.className = "count" + (cls.drawings.length >= MIN_PER_CLASS ? " ok" : "");
+    count.textContent = `${cls.drawings.length} von ${MIN_PER_CLASS}`;
+    row.append(radio, name, thumbs, count);
+    box.appendChild(row);
+  });
+  $("#addCls").disabled = state.classes.length >= 4;
+  $("#delCls").disabled = state.classes.length <= 2;
+  updateNames();
+  updateReady();
+}
+function setActive(c, keepFocus) {
+  if (state.active === c) return;
+  state.active = c;
+  [...$("#classes").children].forEach((row, i) => { row.classList.toggle("on", i === c); row.querySelector("input[type=radio]").checked = i === c; });
+  updateNames();
+}
+const label = (c) => (state.classes[c] && state.classes[c].name.trim()) || `Klasse ${c + 1}`;
+function updateNames() {
+  $("#targetName").textContent = label(state.active);
+  if (state.chip && !state.shared) { state.chip.spec.names = state.classes.map((_, c) => label(c)); renderBars(null); }
+}
+function updateReady() {
+  const missing = state.classes.map((cls, c) => [c, MIN_PER_CLASS - cls.drawings.length]).filter(([, m]) => m > 0);
+  const ready = missing.length === 0;
+  $("#trainBtn").disabled = !ready || !!state.worker;
+  const chip = $("#drawChip");
+  chip.className = "chip" + (ready ? " ok" : "");
+  chip.textContent = ready ? "genug Zeichnungen" : `noch ${missing.reduce((n, [, m]) => n + m, 0)} Zeichnungen`;
+  $("#drawHint").textContent = ready ? "Fertig für das Training. Mehr Zeichnungen machen den Chip meist besser."
+    : `Es fehlen noch: ${missing.map(([c, m]) => `${m} × ${label(c)}`).join(", ")}.`;
+  if (!state.worker && !state.chip) { $("#trainChip").className = "chip" + (ready ? " ok" : ""); $("#trainChip").textContent = ready ? "bereit" : "bereit, sobald jede Klasse 8 Bilder hat"; }
+}
+$("#addDrawing").onclick = () => {
+  const bits = pad.bits();
+  if (!bits) return;
+  state.classes[state.active].drawings.push(bits);
+  pad.clear(); renderClasses();
+};
+$("#clearPad").onclick = () => pad.clear();
+$("#addCls").onclick = () => {
+  if (state.classes.length >= 4) return;
+  const used = new Set(state.classes.map((c) => c.name));
+  state.classes.push({ name: DEFAULT_NAMES.find((n) => !used.has(n)) || `Klasse ${state.classes.length + 1}`, drawings: [] });
+  state.active = state.classes.length - 1; renderClasses();
+};
+$("#delCls").onclick = () => {
+  if (state.classes.length <= 2) return;
+  state.classes.pop(); state.active = Math.min(state.active, state.classes.length - 1); renderClasses();
+};
+$("#example").onclick = () => {
+  state.classes = T.EXAMPLE.names.map((name, c) => ({ name, drawings: T.EXAMPLE.hex.filter((_, i) => T.EXAMPLE.labels[i] === c).map(T.fromHex) }));
+  state.active = 0; renderClasses();
+  $("#trainBtn").focus({ preventScroll: true });
+  $("#s2").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "start" });
+};
+
+// ---------- step 2: training in a Web Worker (built from trainer.js, so it also works from file://) ----------
+const WORKER_SRC = "const T = (" + makeTrainer.toString() + ")();\n" +
+  "onmessage = (e) => { const { data, names, options } = e.data; const s = T.session(data, names, options);\n" +
+  "  while (!s.done) postMessage({ type: 'progress', row: s.step() });\n" +
+  "  postMessage({ type: 'done', result: s.result() }); };";
+
+function trainData() {
+  const data = [];
+  state.classes.forEach((cls, c) => cls.drawings.forEach((bits) => data.push({ bits, label: c })));
+  return data;
+}
+let mainThreadRun = null;
+function startTraining() {
+  const data = trainData(), names = state.classes.map((_, c) => label(c));
+  const options = { seed: (crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0 };
+  const t0 = performance.now(), curve = [];
+  $("#trainView").hidden = false; $("#kpis").hidden = true; $("#heldBox").hidden = true;
+  $("#trainBtn").disabled = true; $("#stopBtn").hidden = false;
+  setChip($("#trainChip"), "run", "trainiert");
+  const onProgress = (row) => {
+    curve.push(row.loss);
+    $("#progBar").style.transform = `scaleX(${row.epoch / row.epochs})`;
+    $("#progText").textContent = `Runde ${row.epoch} von ${row.epochs} · ${de(100 * row.acc)} % richtig auf den Trainingsbildern (noch weiche Gatter)`;
+    drawCurve(curve);
+  };
+  const onDone = (result) => { stopTraining(); finishTraining(result, (performance.now() - t0) / 1000, data); };
+  try {
+    const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
+    const w = new Worker(url);
+    URL.revokeObjectURL(url);
+    state.worker = w;
+    w.onmessage = (e) => (e.data.type === "progress" ? onProgress(e.data.row) : onDone(e.data.result));
+    w.onerror = (e) => { e.preventDefault(); w.terminate(); state.worker = null; runOnMainThread(data, names, options, onProgress, onDone); };
+    w.postMessage({ data, names, options });
+  } catch (err) {
+    runOnMainThread(data, names, options, onProgress, onDone);
+  }
+}
+// fallback if the browser refuses a worker: one round per frame, the page stays responsive
+function runOnMainThread(data, names, options, onProgress, onDone) {
+  const s = T.session(data, names, options);
+  state.worker = { terminate() { mainThreadRun = null; } };
+  mainThreadRun = s;
+  const tick = () => { if (mainThreadRun !== s) return; onProgress(s.step()); if (s.done) onDone(s.result()); else setTimeout(tick, 0); };
+  setTimeout(tick, 0);
+}
+function stopTraining() {
+  if (state.worker) state.worker.terminate();
+  state.worker = null; mainThreadRun = null;
+  $("#stopBtn").hidden = true; updateReady();
+}
+$("#trainBtn").onclick = startTraining;
+$("#stopBtn").onclick = () => { stopTraining(); setChip($("#trainChip"), "warn", "abgebrochen"); };
+function setChip(el, kind, text) { el.className = "chip" + (kind ? " " + kind : ""); el.textContent = text; }
+
+function drawCurve(curve) {
+  const svg = $("#curve"), max = Math.max(...curve, 0.01), n = Math.max(2, curve.length);
+  const pts = curve.map((v, i) => `${(i / (n - 1)) * 416 + 2},${106 - (v / max) * 100}`).join(" ");
+  svg.innerHTML = `<line x1="2" y1="106" x2="418" y2="106" stroke="var(--border-strong)" stroke-width="1"/>` +
+    `<polyline points="${pts}" fill="none" stroke="var(--run)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+}
+
+function finishTraining(result, seconds, data) {
+  const spec = result.spec;
+  spec.names = state.classes.map((_, c) => label(c));
+  setChip($("#trainChip"), "ok", "fertig");
+  // the check: NAND circuit and trained (hard) network on every drawing plus shifted and noisy variants
+  const nl = T.compileNand(spec), r = T.rng(spec.seed ^ 77), inputs = data.map((d) => d.bits);
+  const nDrawings = inputs.length;
+  for (let i = 0; i < 300; i++) inputs.push(T.augment(data[i % data.length].bits, r, 0.04));
+  const same = T.sameAnswers(spec, nl, inputs);
+  loadChip(spec, nl, { same, total: inputs.length, nDrawings });
+  const kp = $("#kpis");
+  kp.hidden = false;
+  kp.innerHTML = "";
+  const kpi = (lab, val, small, i) => { const d = document.createElement("div"); d.className = "kpi"; d.style.setProperty("--i", i);
+    d.innerHTML = `<span class="label"></span><b></b><small></small>`; d.children[0].textContent = lab; d.children[1].textContent = val; d.children[2].textContent = small; kp.appendChild(d); };
+  kpi("Test", `${result.testCorrect} von ${result.testTotal}`, "zurückgehaltene Bilder richtig erkannt", 0);
+  kpi("NAND-Gatter", de(nl.a.length), `davon ${de(nl.learnedGates)} im gelernten Teil`, 1);
+  kpi("Tiefe", de(Math.max(...nl.levels())), "Gatter auf dem längsten Weg", 2);
+  kpi("Trainingszeit", `${de(seconds, 1)} s`, `${result.trainCorrect} von ${result.trainTotal} Trainingsbildern richtig`, 3);
+  const held = $("#held");
+  held.textContent = "";
+  for (const t of result.test) {
+    const f = document.createElement("figure"), cv = document.createElement("canvas"), cap = document.createElement("figcaption");
+    paintBits(cv, t.bits);
+    f.className = t.guess === t.label ? "" : "wrong";
+    cap.textContent = t.guess === t.label ? `${spec.names[t.label]}: richtig` : `${spec.names[t.label]}, Chip sagt ${spec.names[t.guess]}`;
+    f.append(cv, cap); held.appendChild(f);
+  }
+  $("#heldBox").hidden = result.test.length === 0;
+}
+
+// ---------- step 3: chip, circuit drawing, live test ----------
+function loadChip(spec, nl, check) {
+  state.chip = { spec, nl, layout: layoutCircuit(nl), check };
+  setChip($("#chipState"), "ok", state.shared ? "geteilter Chip geladen" : "bereit zum Testen");
+  $("#shareBtn").disabled = $("#verilogBtn").disabled = false;
+  $("#shareBox").hidden = $("#verilogBox").hidden = true;
+  const box = $("#check");
+  box.textContent = "";
+  const chip = document.createElement("span"), txt = document.createElement("span");
+  if (check.same === check.total) {
+    chip.className = "chip ok"; chip.textContent = "geprüft";
+    txt.textContent = check.nDrawings
+      ? `NAND-Schaltung und trainiertes Netz geben auf allen ${de(check.nDrawings)} Zeichnungen und ${de(check.total - check.nDrawings)} verschobenen Varianten dieselbe Antwort und dieselben Stimmen.`
+      : `NAND-Schaltung und das Gatternetz aus dem Link geben auf ${de(check.total)} zufälligen Rastern dieselbe Antwort und dieselben Stimmen.`;
+  } else {
+    chip.className = "chip bad"; chip.textContent = "Abweichung";
+    txt.textContent = `Auf ${de(check.total - check.same)} von ${de(check.total)} Eingaben antwortet die NAND-Schaltung anders als das Netz.`;
+  }
+  box.append(chip, txt);
+  renderBars(null);
+  testPad.clear();
+}
+
+// nodes laid out by depth: learned part on the left 40 %, counting and comparing on the right
+function layoutCircuit(nl) {
+  const lev = nl.levels(), first = nl.first, total = first + nl.a.length;
+  const learnedEnd = first + nl.learnedGates;
+  const usedInput = new Uint8Array(first);
+  for (let i = 0; i < nl.a.length; i++) { if (nl.a[i] < first) usedInput[nl.a[i]] = 1; if (nl.b[i] < first) usedInput[nl.b[i]] = 1; }
+  let lMax = 1, cMin = Infinity, cMax = 0;
+  for (let n = first; n < total; n++) { if (n < learnedEnd) lMax = Math.max(lMax, lev[n]); else { cMin = Math.min(cMin, lev[n]); cMax = Math.max(cMax, lev[n]); } }
+  const xs = new Float32Array(total), ys = new Float32Array(total), cols = new Map();
+  const colKey = (n) => (n < first ? "in" : n < learnedEnd ? "l" + lev[n] : "c" + lev[n]);
+  for (let n = 2; n < total; n++) {
+    if (n < first && !usedInput[n]) continue;
+    const k = colKey(n); if (!cols.has(k)) cols.set(k, []); cols.get(k).push(n);
+  }
+  for (const [k, ids] of cols) {
+    let x;
+    if (k === "in") x = 0.015;
+    else if (k[0] === "l") x = 0.05 + 0.35 * (lev[ids[0]] - 1) / Math.max(1, lMax - 1);
+    else x = 0.44 + 0.545 * (cMax > cMin ? (lev[ids[0]] - cMin) / (cMax - cMin) : 0.5);
+    ids.forEach((n, i) => { xs[n] = x; ys[n] = (i + 0.5) / ids.length; });
+  }
+  const shown = new Uint8Array(total);
+  for (const ids of cols.values()) for (const n of ids) shown[n] = 1;
+  return { xs, ys, shown, learnedEnd, first, total };
+}
+
+const circuit = $("#circuit");
+let base = null, lastValues = null;
+function sizeCircuit() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = circuit.clientWidth || 600, h = circuit.clientHeight || 340;
+  if (circuit.width !== Math.round(w * dpr) || circuit.height !== Math.round(h * dpr)) { circuit.width = Math.round(w * dpr); circuit.height = Math.round(h * dpr); base = null; }
+  return { W: circuit.width, H: circuit.height, dpr };
+}
+function drawCircuit(values) {
+  lastValues = values;
+  const ctx = circuit.getContext("2d"), { W, H, dpr } = sizeCircuit();
+  ctx.clearRect(0, 0, W, H);
+  if (!state.chip) {
+    ctx.fillStyle = css("--text-3"); ctx.font = `${13 * dpr}px ${css("--font")}`; ctx.textAlign = "center";
+    ctx.fillText("Hier erscheint dein Chip nach dem Training.", W / 2, H / 2);
+    return;
+  }
+  const { nl, layout: L } = state.chip, pad = 10 * dpr, X = (n) => pad + L.xs[n] * (W - 2 * pad), Y = (n) => pad + L.ys[n] * (H - 2 * pad);
+  if (!base) {
+    base = document.createElement("canvas"); base.width = W; base.height = H;
+    const b = base.getContext("2d");
+    b.strokeStyle = css("--border-strong"); b.globalAlpha = 0.35; b.lineWidth = dpr * 0.6;
+    b.beginPath();
+    for (let i = 0; i < nl.a.length; i++) {
+      const n = nl.first + i;
+      for (const s of [nl.a[i], nl.b[i]]) if (L.shown[s]) { b.moveTo(X(s), Y(s)); b.lineTo(X(n), Y(n)); }
+    }
+    b.stroke(); b.globalAlpha = 1; b.fillStyle = css("--border-strong");
+    for (let n = 2; n < L.total; n++) if (L.shown[n]) b.fillRect(X(n) - dpr, Y(n) - dpr, 2 * dpr, 2 * dpr);
+  }
+  ctx.drawImage(base, 0, 0);
+  if (!values) return;
+  const brand = css("--brand"), quiet = css("--text-2");
+  ctx.lineWidth = dpr * 0.7; ctx.globalAlpha = 0.28; ctx.strokeStyle = brand;
+  ctx.beginPath();
+  for (let i = 0; i < nl.a.length; i++) {
+    const n = nl.first + i;
+    if (n >= L.learnedEnd) break;
+    for (const s of [nl.a[i], nl.b[i]]) if (L.shown[s] && values[s]) { ctx.moveTo(X(s), Y(s)); ctx.lineTo(X(n), Y(n)); }
+  }
+  ctx.stroke(); ctx.globalAlpha = 1;
+  for (let n = 2; n < L.total; n++) if (L.shown[n] && values[n]) {
+    ctx.fillStyle = n < L.learnedEnd ? brand : quiet;
+    ctx.fillRect(X(n) - 1.5 * dpr, Y(n) - 1.5 * dpr, 3 * dpr, 3 * dpr);
+  }
+}
+
+function renderBars(result) {
+  const box = $("#bars"), chip = state.chip;
+  if (!chip) { box.textContent = ""; return; }
+  const C = chip.spec.nClasses, G = chip.spec.widths[chip.spec.widths.length - 1] / C;
+  if (box.children.length !== C) {
+    box.textContent = "";
+    for (let c = 0; c < C; c++) { const d = document.createElement("div"); d.className = "bar"; d.innerHTML = `<span class="nm"></span><i></i><span></span>`; box.appendChild(d); }
+  }
+  [...box.children].forEach((row, c) => {
+    row.children[0].textContent = chip.spec.names[c];
+    const v = result ? result.counts[c] : 0;
+    row.classList.toggle("win", !!result && c === result.index);
+    row.children[1].style.transform = `scaleX(${Math.max(0.01, v / G)})`;
+    row.children[2].textContent = result ? v : "";
+  });
+  $("#answer").textContent = result ? chip.spec.names[result.index] : "–";
+}
+
+const testPad = makePad($("#testPad"), () => {
+  if (!state.chip) return;
+  const bits = testPad.bits();
+  if (!bits) { renderBars(null); drawCircuit(null); return; }
+  const res = T.nandRun(state.chip.nl, bits);        // the answer comes from the NAND circuit itself
+  renderBars(res); drawCircuit(res.values);
+});
+$("#clearTest").onclick = () => testPad.clear();
+new ResizeObserver(() => drawCircuit(lastValues)).observe(circuit);
+const repaint = () => { base = null; drawCircuit(lastValues); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
+new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+// ---------- step 4: share and Verilog ----------
+const pageUrl = () => location.href.split("#")[0];
+$("#shareBtn").onclick = () => {
+  if (!state.chip) return;
+  $("#shareLink").value = pageUrl() + "#chip=" + T.encodeChip(state.chip.spec);
+  $("#shareBox").hidden = false; $("#linkToast").textContent = "";
+  $("#shareLink").select();
+};
+async function copy(text, field, toast) {
+  try { await navigator.clipboard.writeText(text); toast.textContent = "kopiert"; }
+  catch (e) {
+    if (field) { field.focus(); field.select(); }
+    else { const r = document.createRange(); r.selectNodeContents($("#verilog")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+    toast.textContent = "markiert, kopiere mit Strg+C oder Cmd+C";
+  }
+}
+$("#copyLink").onclick = () => copy($("#shareLink").value, $("#shareLink"), $("#linkToast"));
+let verilogText = "";
+$("#verilogBtn").onclick = () => {
+  if (!state.chip) return;
+  verilogText = T.toVerilog(state.chip.nl, state.chip.spec.names);
+  $("#verilog").textContent = verilogText;
+  $("#verilogInfo").textContent = `${de(state.chip.nl.a.length)} NAND-Gatter, Eingang x[143:0], Ausgang winner, index und counts`;
+  $("#verilogBox").hidden = false; $("#verilogToast").textContent = "";
+};
+$("#copyVerilog").onclick = () => copy(verilogText, null, $("#verilogToast"));
+$("#downloadVerilog").onclick = () => {
+  const a = document.createElement("a"), url = URL.createObjectURL(new Blob([verilogText], { type: "text/plain" }));
+  a.href = url; a.download = "mein_chip.v"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+// ---------- shared chips from the link ----------
+function fromHash() {
+  const m = location.hash.match(/^#chip=([A-Za-z0-9_-]+)$/);
+  $("#brokenBanner").hidden = true;
+  if (!location.hash.startsWith("#chip=")) return false;
+  const spec = m && T.decodeChip(m[1]);
+  if (!spec) { $("#brokenBanner").hidden = false; return false; }
+  stopTraining();
+  state.shared = true;
+  const nl = T.compileNand(spec), r = T.rng(spec.seed), inputs = [];
+  for (let i = 0; i < 500; i++) { const p = 0.15 + 0.3 * r(); inputs.push(Array.from({ length: 144 }, () => (r() < p ? 1 : 0))); }
+  loadChip(spec, nl, { same: T.sameAnswers(spec, nl, inputs), total: inputs.length, nDrawings: 0 });
+  $("#sharedBanner").hidden = false;
+  $("#s1").hidden = $("#s2").hidden = true;
+  $("#s3text").textContent = "Zeichne in das Feld. Der Chip antwortet, während du malst, und die Schaltung rechts zeigt, welche Gatter gerade eine 1 ausgeben.";
+  return true;
+}
+function ownMode() {
+  state.shared = false; state.chip = null; base = null;
+  $("#sharedBanner").hidden = true; $("#s1").hidden = $("#s2").hidden = false;
+  $("#shareBtn").disabled = $("#verilogBtn").disabled = true; $("#shareBox").hidden = $("#verilogBox").hidden = true;
+  $("#kpis").hidden = $("#heldBox").hidden = $("#trainView").hidden = true;
+  setChip($("#chipState"), "", "noch kein Chip"); $("#check").textContent = "";
+  $("#s3text").textContent = "Nach dem Training wird jedes Gatter fest und das ganze Netz zu einer Schaltung aus nur einem Bausteintyp, dem NAND-Gatter. Zeichne hier, und der Chip antwortet, während du malst.";
+  renderBars(null); drawCircuit(null); renderClasses();
+}
+$("#ownBtn").onclick = () => { history.replaceState(null, "", pageUrl()); ownMode(); $("#s1").scrollIntoView({ block: "start" }); };
+$("#brokenOk").onclick = () => { history.replaceState(null, "", pageUrl()); $("#brokenBanner").hidden = true; };
+window.addEventListener("hashchange", () => { if (!fromHash() && state.shared) ownMode(); });
+
+renderClasses();
+drawCircuit(null);
+fromHash();
+</script>
+</body>
+</html>
