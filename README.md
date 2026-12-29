@@ -2,7 +2,7 @@
 
 A whole computer built from a single kind of part, the NAND gate, with an AI inside that is also nothing but NAND gates.
 
-**Open it in the browser:** https://matternalex.github.io/nand2net-live/
+**Open it in the browser:** https://matternalex-projects.github.io/nand2net-live/
 
 ## What it is
 
