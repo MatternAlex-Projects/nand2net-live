@@ -4,6 +4,8 @@ A whole computer built from a single kind of part, the NAND gate, with an AI ins
 
 **Open it in the browser:** https://matternalex-projects.github.io/nand2net-live/
 
+<img src="docs/chip-live.jpg" alt="Chip live: the whole computer simulated gate by gate in the browser, the AI part has just recognised the digit 9">
+
 ## What it is
 
 - **Own processor:** a 16-bit CPU with its own instruction set, an assembler and a small language with a compiler.
